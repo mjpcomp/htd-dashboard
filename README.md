@@ -84,7 +84,7 @@ Add these entries to the client `api.json`, alongside `rendezvous` and `turnserv
     dashboardapi: host = <your dashboard hostname>, port = 443
     dashboardws:  host = <your dashboard hostname>, port = 443
 
-Then enter an invite code in the client under Settings > Dashboard. Create invite codes on the New devices page (Invite codes tab), see `ENROLLMENT.md`.
+Then enter an invite code in the client under Settings > Dashboard. Create invite codes on the New devices page (Invite codes tab), see `ENROLLMENT.md`. To set up many devices, see `ROLLOUT.md`.
 
 ## New devices and invite codes
 

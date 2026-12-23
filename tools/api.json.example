@@ -1,0 +1,12 @@
+{
+  "turnservers": [
+    { "protocol": "turn", "host": "TURN-HOST", "port": "443", "username": "TURN-USER", "password": "TURN-PASSWORD" }
+  ],
+  "rendezvous": { "host": "SIGNAL-HOST", "port": "80" },
+  "dashboardapi": { "host": "{{DASHBOARD_HOST}}", "port": "443" },
+  "dashboardws":  { "host": "{{DASHBOARD_HOST}}", "port": "443" },
+  "winversion": "1.0.0",
+  "macversion": "1.0.0",
+  "linuxversion": "1.0.0",
+  "none": "none"
+}
