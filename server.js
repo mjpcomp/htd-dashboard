@@ -325,7 +325,7 @@ auditkeeper.guard();
 require('./localauth')(ctx);
 
 db.prepare('UPDATE devices SET online = 0, in_session = 0').run();
-server.listen(PORT, BIND, () => console.log('dashboard-server listening on ' + BIND + ':' + PORT + ' (admin auth: ' + auth.mode + ')'));
+server.listen(PORT, BIND, () => console.log('htd-dashboard listening on ' + BIND + ':' + PORT + ' (admin auth: ' + auth.mode + ')'));
 
 process.on('SIGTERM', () => {
   io.close();

@@ -28,7 +28,7 @@ module.exports = function install({ adminActions }) {
 
   async function check() {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'dashboard-server-update-check' } });
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'htd-dashboard-update-check' } });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const v = String((await r.json()).version || '');
       if (!SERIAL.test(v)) throw new Error('unexpected version format');

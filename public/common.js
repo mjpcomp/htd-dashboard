@@ -280,7 +280,7 @@
   ];
   const allowed = (perm) => !ME || !ME.success || ME.permissions.includes('*') || ME.permissions.includes(perm);
 
-  // Logo: an uploaded logo (shared, stored on the server) wins. Otherwise logo.svg or logo.png in dashboard-server/public.
+  // Logo: an uploaded logo (shared, stored on the server) wins. Otherwise logo.svg or logo.png in the public folder.
   // The slot stays hidden when there is neither.
   function makeLogo() {
     const box = el('div', { className: 'logo' });

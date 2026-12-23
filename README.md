@@ -29,7 +29,7 @@ Tested with the HopToDesk client on Windows. Parts of the protocol are still not
 
 ## Quick start
 
-    cd dashboard-server
+    cd htd-dashboard
     npm install
     cp .env.example .env     # edit it: SECRET_KEY, ADMIN_TOKEN, BOOTSTRAP_ADMINS
     node --env-file=.env server.js

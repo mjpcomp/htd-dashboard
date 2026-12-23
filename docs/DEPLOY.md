@@ -1,4 +1,4 @@
-# Deploying dashboard-server
+# Deploying htd-dashboard
 
 ## Paths and who may reach them
 
@@ -23,7 +23,7 @@ Whatever protects the server (Cloudflare Access, a VPN, a reverse proxy login, a
 
 ## Docker
 
-    cd dashboard-server
+    cd htd-dashboard
     cp .env.example .env     # edit values
     docker compose up -d --build
 

@@ -1,5 +1,5 @@
 {
-  "name": "hoptodesk-dashboard-server",
+  "name": "htd-dashboard",
   "version": "0.1.0",
   "description": "Self-hosted dashboard backend for the HopToDesk client",
   "main": "server.js",
