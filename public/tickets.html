@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Tickets</title>
+<link rel='stylesheet' href='app.css'>
+</head>
+<body>
+<div id='page'>
+<div class='tabs'><button class='on' id='tab-list'>Tickets</button><button id='tab-settings'>Settings</button></div>
+<section id='list'>
+<div class='card'>
+<div class='tools'>
+<select id='fstatus'><option value=''>All statuses</option><option value='open'>Open</option><option value='in_progress'>In progress</option><option value='resolved'>Resolved</option><option value='closed'>Closed</option></select>
+<button id='refresh' class='alt'>Refresh</button>
+</div>
+<table><thead><tr><th>#</th><th>Subject</th><th>Device</th><th>Priority</th><th>Status</th><th>Updated</th></tr></thead><tbody id='rows'></tbody></table>
+</div>
+<div id='detail'></div>
+</section>
+<section id='settings' hidden></section>
+</div>
+<script src='common.js'></script>
+<script>
+const { $, el, api, msg, field, when } = UI;
+const STATUSES = [['open', 'Open'], ['in_progress', 'In progress'], ['resolved', 'Resolved'], ['closed', 'Closed']];
+const PILL = { open: 'info', in_progress: 'warn', resolved: 'ok', closed: '' };
+const statusPill = (s) => el('span', { className: 'pill ' + (PILL[s] || ''), textContent: (STATUSES.find((x) => x[0] === s) || [0, s])[1] });
+
+async function loadList() {
+  try {
+    const r = await api('listTickets', { status: $('#fstatus').value });
+    if (!r.success) return msg('Could not load tickets: ' + (r.error || r.code), true);
+    const body = $('#rows');
+    body.replaceChildren();
+    for (const t of r.tickets || []) {
+      body.append(el('tr', { className: 'row', onclick: () => openTicket(t.id) },
+        el('td', { textContent: t.id }), el('td', { textContent: t.subject }), el('td', { textContent: t.device_name || t.device_id }),
+        el('td', { textContent: t.priority }), el('td', {}, statusPill(t.status)), el('td', { textContent: when(t.updated_at) })));
+    }
+    if (!(r.tickets || []).length) body.append(el('tr', {}, el('td', { colSpan: 6, className: 'note', textContent: 'No tickets' })));
+  } catch (e) {
+    msg('Could not load tickets: ' + e.message, true);
+  }
+}
+
+async function openTicket(id) {
+  const r = await api('getTicket', { id });
+  const box = $('#detail');
+  box.replaceChildren();
+  if (!r.success) return msg('Ticket not available: ' + (r.error || r.code), true);
+  const t = r.ticket;
+  const card = el('div', { className: 'card' },
+    el('h2', { textContent: '#' + t.id + ' ' + t.subject }),
+    el('div', { className: 'meta', textContent: (t.device_name || t.device_id) + ' | ' + t.priority + ' | ' + (t.submitted_by_name || 'unknown user') + (t.user_email ? ' <' + t.user_email + '>' : '') })
+  );
+  for (const m of r.messages) {
+    card.append(el('div', { className: 'bubble ' + (m.is_staff ? 'support' : '') },
+      el('div', { className: 'meta', textContent: (m.author_name || m.author_type) + ' | ' + when(m.created_at) }), m.message));
+  }
+  if (UI.allowed('tickets.reply')) {
+    const status = el('select');
+    for (const [v, l] of STATUSES) status.append(el('option', { value: v, textContent: l }));
+    status.value = t.status;
+    const reply = el('textarea', { placeholder: 'Write a reply to the user' });
+    card.append(reply, el('div', { className: 'field' }, 'Status after sending: ', status),
+      el('button', { textContent: 'Send reply', onclick: async () => {
+        const res = await api('replyTicket', { id: t.id, message: reply.value, status: status.value });
+        if (res.success) { msg('Reply sent to the device.'); loadList(); openTicket(t.id); }
+        else msg('Failed: ' + (res.error || res.code), true);
+      } }),
+      el('button', { textContent: 'Set status only', className: 'alt', onclick: async () => {
+        const res = await api('setTicketStatus', { id: t.id, status: status.value });
+        if (res.success) msg('Status updated.'); else msg('Failed: ' + (res.error || res.code), true);
+        loadList();
+      } })
+    );
+  }
+  if (UI.allowed('tickets.delete')) {
+    card.append(el('button', { textContent: 'Delete ticket', className: 'danger', onclick: async () => {
+      if (!confirm('Delete this ticket and its messages?')) return;
+      await api('deleteTicket', { id: t.id });
+      box.replaceChildren();
+      loadList();
+    } }));
+  }
+  box.append(card);
+}
+
+async function loadSettings() {
+  const box = $('#settings');
+  const s = await api('getTicketSettings');
+  box.replaceChildren();
+  if (!s.success) return box.append(el('div', { className: 'card', textContent: 'Not allowed: ' + (s.error || s.code) }));
+  const b = s.branding;
+  const w = s.webhook;
+  const company = el('input', { value: b.company_name, size: 40 });
+  const email = el('input', { value: b.support_email, size: 40 });
+  const phone = el('input', { value: b.phone_number, size: 25 });
+  const enabled = el('input', { type: 'checkbox', checked: !!w.enabled });
+  const url = el('input', { value: w.url, size: 70, placeholder: 'https://...' });
+  const secret = el('input', { type: 'password', size: 40, placeholder: w.has_secret ? 'A secret is set (leave blank to keep it)' : 'Optional signing secret' });
+  const clear = el('input', { type: 'checkbox' });
+  const format = el('select');
+  format.append(el('option', { value: 'json', textContent: 'JSON' }), el('option', { value: 'slack', textContent: 'Text message ({text}, Slack style)' }));
+  format.value = w.format;
+  const evBoxes = s.events.map((e) => ({ e, box: el('input', { type: 'checkbox', checked: w.events.includes(e) }) }));
+  const retention = el('input', { type: 'number', min: 0, max: 3650, value: s.retention_days });
+  const evWrap = el('div');
+  for (const x of evBoxes) evWrap.append(el('label', { className: 'perm' }, x.box, ' ' + x.e));
+
+  box.append(
+    el('div', { className: 'card' }, el('h2', { textContent: 'Branding shown in the ticket window' }),
+      field('Company name', company), field('Support email', email), field('Support phone', phone)),
+    el('div', { className: 'card' }, el('h2', { textContent: 'Webhook delivery' }),
+      el('div', { className: 'field' }, el('label', {}, enabled, ' Send tickets and replies to a webhook')),
+      field('Webhook URL', url), field('Signing secret (HMAC-SHA256 in the X-Signature header)', secret),
+      el('div', { className: 'field' }, el('label', {}, clear, ' Remove the stored secret')),
+      field('Format', format), field('Events', evWrap)),
+    el('div', { className: 'card' }, el('h2', { textContent: 'Retention' }),
+      field('Delete tickets this many days after the last update (0 keeps them)', retention)),
+    el('button', { textContent: 'Save settings', onclick: async () => {
+      const r = await api('saveTicketSettings', {
+        branding: { company_name: company.value, support_email: email.value, phone_number: phone.value },
+        webhook: { enabled: enabled.checked, url: url.value.trim(), secret: secret.value, clear_secret: clear.checked, format: format.value, events: evBoxes.filter((x) => x.box.checked).map((x) => x.e) },
+        retention_days: Number(retention.value) || 0
+      });
+      if (r.success) { msg('Settings saved.'); loadSettings(); } else msg('Failed: ' + r.error, true);
+    } }),
+    el('button', { textContent: 'Send test webhook (uses saved settings)', className: 'alt', onclick: async () => {
+      const r = await api('testWebhook');
+      if (r.success) msg('Webhook answered with HTTP ' + r.status); else msg('Webhook failed: ' + r.error, true);
+    } })
+  );
+}
+
+function show(tab) {
+  $('#list').hidden = tab !== 'list';
+  $('#settings').hidden = tab !== 'settings';
+  $('#tab-list').classList.toggle('on', tab === 'list');
+  $('#tab-settings').classList.toggle('on', tab === 'settings');
+  if (tab === 'list') loadList(); else loadSettings().catch((e) => msg('Could not load settings: ' + e.message, true));
+}
+
+(async () => {
+  await UI.boot('tickets', 'Tickets');
+  if (!UI.allowed('tickets.settings')) $('#tab-settings').hidden = true;
+  $('#tab-list').onclick = () => show('list');
+  $('#tab-settings').onclick = () => show('settings');
+  $('#refresh').onclick = loadList;
+  $('#fstatus').onchange = loadList;
+  show('list');
+})();
+</script>
+</body>
+</html>

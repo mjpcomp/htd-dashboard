@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Admins</title>
+<link rel='stylesheet' href='app.css'>
+</head>
+<body>
+<div id='page'>
+<div class='tabs'><button class='on' id='tab-admins'>Admins</button><button id='tab-roles'>Roles</button><button id='tab-settings'>Settings</button></div>
+<section id='admins'></section>
+<section id='roles' hidden></section>
+<section id='settings' hidden></section>
+</div>
+<script src='common.js'></script>
+<script>
+const { $, el, api, msg, field, when } = UI;
+let ROLES = [];
+let CATALOG = [];
+let ADMINS = [];
+let SETTINGS = {};
+let GROUPS = [];
+const done = (r, ok) => {
+  if (r.success) { msg(ok); return true; }
+  msg('Failed: ' + (r.error || r.code), true);
+  return false;
+};
+
+async function refresh() {
+  const [r, a, g, la] = await Promise.all([api('listRoles'), api('listAdmins'), api('listGroups'), api('listLocalAuth')]);
+  if (!r.success || !a.success) {
+    msg('Not allowed: ' + (r.error || a.error || 'forbidden'), true);
+    return false;
+  }
+  ROLES = r.roles;
+  CATALOG = r.catalog;
+  ADMINS = a.admins;
+  SETTINGS = a.settings;
+  GROUPS = g.groups || [];
+  LOCAL = {};
+  for (const x of (la.accounts || [])) LOCAL[x.admin_id] = x;
+  return true;
+}
+
+function scopeText(a) {
+  if (a.scope_all) return 'All devices';
+  const names = a.groups.map((id) => (GROUPS.find((g) => g.id === id) || {}).name || ('group ' + id));
+  if (a.ungrouped) names.push('Ungrouped');
+  return names.join(', ') || 'Nothing';
+}
+
+let LOCAL = {};
+
+function signinPill(a) {
+  const l = LOCAL[a.id];
+  let text = 'None';
+  if (l) text = l.has_password ? (l.mfa ? 'Password + 2-step' : 'Enrolling') : (l.setup_pending ? 'Link sent' : 'Link expired');
+  return el('span', { className: 'pill ' + (l && l.mfa ? 'ok' : ''), textContent: text });
+}
+
+function signinButton(a) {
+  const l = LOCAL[a.id];
+  const label = !l ? 'Set up sign-in' : (l.has_password ? 'Reset sign-in' : 'New setup link');
+  return el('button', { textContent: label, className: 'small alt', onclick: async () => {
+    let r;
+    if (!l) {
+      const u = prompt('Username for ' + a.display_name + ' (3 to 32 characters: letters, digits, dot, dash, underscore)', a.display_name.toLowerCase().replace(/[^a-z0-9._-]/g, ''));
+      if (!u) return;
+      r = await api('createSetupLink', { id: a.id, username: u });
+    } else if (l.has_password) {
+      if (!confirm('This removes the password and authenticator for ' + a.display_name + ', signs them out, and makes a new setup link. Continue?')) return;
+      r = await api('resetLocalAuth', { id: a.id });
+    } else {
+      r = await api('createSetupLink', { id: a.id });
+    }
+    if (!r.success) { msg('Failed: ' + (r.error || r.code), true); return; }
+    prompt('Send this one-time link to ' + a.display_name + '. It works once and expires:', new URL(r.path, location.href).href);
+    refreshAll();
+  } });
+}
+
+function renderAdmins() {
+  const box = $('#admins');
+  box.replaceChildren();
+  const table = el('table');
+  table.append(el('tr', {}, ...['Name', 'Sign-in email', 'Role', 'Scope', 'Token', 'Sign-in', 'Status', 'Last seen', ''].map((h) => el('th', { textContent: h }))));
+  for (const a of ADMINS) {
+    const act = el('td');
+    act.append(
+      el('button', { textContent: 'Edit', className: 'small alt', onclick: () => editAdmin(a) }),
+      el('button', { textContent: a.has_token ? 'New token' : 'Create token', className: 'small alt', onclick: async () => {
+        if (a.has_token && !confirm('This replaces the existing token for ' + a.display_name + '. Continue?')) return;
+        const r = await api('createAdminToken', { id: a.id });
+        if (r.success) { prompt('Copy this token now. It is not shown again:', r.token); msg('Token created for ' + a.display_name); refreshAll(); }
+        else msg('Failed: ' + (r.error || r.code), true);
+      } })
+    );
+    if (a.has_token) {
+      act.append(el('button', { textContent: 'Revoke token', className: 'small alt', onclick: async () => {
+        done(await api('revokeAdminToken', { id: a.id }), 'Token revoked');
+        refreshAll();
+      } }));
+    }
+    act.append(signinButton(a));
+    act.append(el('button', { textContent: 'Delete', className: 'small danger', onclick: async () => {
+      if (!confirm('Delete ' + a.display_name + '?')) return;
+      done(await api('deleteAdmin', { id: a.id }), 'Deleted');
+      refreshAll();
+    } }));
+    table.append(el('tr', {},
+      el('td', { textContent: a.display_name }), el('td', { textContent: a.identity || '' }), el('td', {}, el('span', { className: 'pill info', textContent: a.role_name })),
+      el('td', { textContent: scopeText(a) }), el('td', {}, el('span', { className: 'pill ' + (a.has_token ? 'ok' : ''), textContent: a.has_token ? 'Yes' : 'No' })),
+      el('td', {}, signinPill(a)),
+      el('td', {}, el('span', { className: 'pill ' + (a.active ? 'ok' : 'bad'), textContent: a.active ? 'Active' : 'Disabled' })),
+      el('td', { textContent: a.last_seen ? when(a.last_seen) : 'never' }), act));
+  }
+  box.append(
+    el('div', { className: 'card' },
+      el('div', { className: 'tools' }, el('button', { textContent: 'Add admin', onclick: () => editAdmin(null) }),
+        el('span', { className: 'note', textContent: 'The shared ADMIN_TOKEN signs in as ' + SETTINGS.shared_token_name + (SETTINGS.shared_token_enabled ? '.' : ' (switched off).') })),
+      table),
+    el('div', { id: 'editor' })
+  );
+}
+
+function editAdmin(a) {
+  const preset = ROLES.find((r) => r.kind === 'preset') || ROLES[0];
+  const cur = a || { id: null, display_name: '', identity: '', role_id: preset.id, scope_all: false, groups: [], ungrouped: false, active: true };
+  const box = $('#editor');
+  box.replaceChildren();
+  const name = el('input', { value: cur.display_name, size: 30 });
+  const ident = el('input', { value: cur.identity || '', size: 45, placeholder: 'name@company.com (used with Cloudflare Access or proxy sign-in)' });
+  const role = el('select');
+  for (const r of ROLES) role.append(el('option', { value: String(r.id), textContent: r.name }));
+  role.value = String(cur.role_id);
+  const all = el('input', { type: 'checkbox', checked: !!cur.scope_all });
+  const ung = el('input', { type: 'checkbox', checked: !!cur.ungrouped });
+  const active = el('input', { type: 'checkbox', checked: !!cur.active });
+  const gBoxes = GROUPS.map((g) => ({ g, box: el('input', { type: 'checkbox', checked: cur.groups.includes(g.id) }) }));
+  const gWrap = el('div');
+  for (const x of gBoxes) gWrap.append(el('label', { className: 'perm' }, x.box, ' ' + x.g.name));
+  gWrap.append(el('label', { className: 'perm' }, ung, ' Ungrouped devices'));
+  box.append(el('div', { className: 'card' },
+    el('h2', { textContent: a ? 'Edit ' + a.display_name : 'New admin' }),
+    field('Display name (shown in tickets and the audit log)', name),
+    field('Sign-in email (optional)', ident),
+    field('Role', role),
+    el('div', { className: 'note', textContent: 'The Global admin role always has access to everything, whatever the scope below says.' }),
+    el('div', { className: 'field' }, el('label', {}, all, ' All devices (no group restriction)')),
+    field('Or only these groups', gWrap),
+    el('div', { className: 'field' }, el('label', {}, active, ' Active')),
+    el('button', { textContent: 'Save', onclick: async () => {
+      const r = await api('saveAdmin', {
+        id: cur.id || undefined, display_name: name.value, identity: ident.value, role_id: Number(role.value),
+        scope_all: all.checked, ungrouped: ung.checked, groups: gBoxes.filter((x) => x.box.checked).map((x) => x.g.id), active: active.checked
+      });
+      if (done(r, 'Saved')) refreshAll();
+    } }),
+    el('button', { textContent: 'Cancel', className: 'alt', onclick: () => box.replaceChildren() })
+  ));
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderRoles() {
+  const box = $('#roles');
+  box.replaceChildren();
+  const table = el('table');
+  table.append(el('tr', {}, ...['Role', 'Type', 'Permissions', 'Admins', ''].map((h) => el('th', { textContent: h }))));
+  for (const r of ROLES) {
+    const act = el('td');
+    if (r.kind !== 'global') {
+      act.append(el('button', { textContent: 'Edit', className: 'small alt', onclick: () => editRole(r) }));
+      act.append(el('button', { textContent: 'Delete', className: 'small danger', onclick: async () => {
+        if (!confirm('Delete the role ' + r.name + '?')) return;
+        done(await api('deleteRole', { id: r.id }), 'Deleted');
+        refreshAll();
+      } }));
+    }
+    table.append(el('tr', {}, el('td', { textContent: r.name }), el('td', { textContent: r.kind }),
+      el('td', { textContent: r.kind === 'global' ? 'Everything' : r.permissions.length + ' permissions' }),
+      el('td', { textContent: r.admins }), act));
+  }
+  box.append(el('div', { className: 'card' }, el('div', { className: 'tools' }, el('button', { textContent: 'New role', onclick: () => editRole(null) })), table), el('div', { id: 'role-editor' }));
+}
+
+function editRole(r) {
+  const cur = r || { id: null, name: '', permissions: [] };
+  const box = $('#role-editor');
+  box.replaceChildren();
+  const name = el('input', { value: cur.name, size: 30 });
+  const wrap = el('div');
+  const boxes = [];
+  let lastGroup = '';
+  for (const c of CATALOG) {
+    if (c.group !== lastGroup) { wrap.append(el('h3', { textContent: c.group })); lastGroup = c.group; }
+    const cb = el('input', { type: 'checkbox', checked: cur.permissions.includes(c.key) });
+    boxes.push({ key: c.key, cb });
+    wrap.append(el('label', { className: 'perm' }, cb, ' ' + c.label));
+  }
+  box.append(el('div', { className: 'card' },
+    el('h2', { textContent: r ? 'Edit ' + r.name : 'New role' }),
+    field('Role name', name), wrap,
+    el('div', { className: 'note', textContent: 'Admins limited to certain groups cannot use the actions marked unrestricted only, even if their role includes them.' }),
+    el('button', { textContent: 'Save role', onclick: async () => {
+      const res = await api('saveRole', { id: cur.id || undefined, name: name.value, permissions: boxes.filter((b) => b.cb.checked).map((b) => b.key) });
+      if (done(res, 'Saved')) refreshAll();
+    } }),
+    el('button', { textContent: 'Cancel', className: 'alt', onclick: () => box.replaceChildren() })
+  ));
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderSettings() {
+  const box = $('#settings');
+  box.replaceChildren();
+  const name = el('input', { value: SETTINGS.shared_token_name, size: 30 });
+  const on = el('input', { type: 'checkbox', checked: !!SETTINGS.shared_token_enabled });
+  box.append(el('div', { className: 'card' },
+    el('h2', { textContent: 'Shared admin token' }),
+    el('div', { className: 'note', textContent: 'The ADMIN_TOKEN environment variable signs in as one global admin. Give it a display name, and switch it off once your named admins can sign in.' }),
+    field('Display name for the shared token', name),
+    el('div', { className: 'field' }, el('label', {}, on, ' Allow the shared token')),
+    el('button', { textContent: 'Save', onclick: async () => {
+      const r = await api('saveAdminSettings', { shared_token_name: name.value, shared_token_enabled: on.checked });
+      if (done(r, 'Saved')) refreshAll();
+    } })
+  ));
+}
+
+async function refreshAll() {
+  try {
+    if (!(await refresh())) return;
+    renderAdmins();
+    renderRoles();
+    renderSettings();
+  } catch (e) {
+    msg('Could not load: ' + e.message, true);
+  }
+}
+
+function show(tab) {
+  for (const t of ['admins', 'roles', 'settings']) {
+    $('#' + t).hidden = t !== tab;
+    $('#tab-' + t).classList.toggle('on', t === tab);
+  }
+}
+
+(async () => {
+  await UI.boot('admins', 'Admins');
+  $('#tab-admins').onclick = () => show('admins');
+  $('#tab-roles').onclick = () => show('roles');
+  $('#tab-settings').onclick = () => show('settings');
+  refreshAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang='en'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1'>
+<title>Account</title>
+<link rel='stylesheet' href='app.css'>
+</head>
+<body>
+<div id='page'><section id='acct'></section></div>
+<script src='common.js'></script>
+<script src='webauthn.js'></script>
+<script>
+const { $, el, msg, field, when } = UI;
+let CSRF = '';
+async function post(path, body) {
+  const r = await fetch('/admin/auth/' + path, {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body || {})
+  });
+  let j = {};
+  try { j = await r.json(); } catch (e) { j = { error: 'Unexpected response (' + r.status + ')' }; }
+  return j;
+}
+async function step(path, body) {
+  let j = await post(path, body);
+  if (j && j.code === 'stepup_required' && UI.stepup && (await UI.stepup())) j = await post(path, body);
+  return j;
+}
+const inp = (type, auto) => el('input', { type, autocomplete: auto, size: 30 });
+
+async function render() {
+  const box = $('#acct');
+  box.replaceChildren();
+  const me = await post('me');
+  if (!me.success) {
+    box.append(el('div', { className: 'card' }, el('div', { className: 'note', textContent: 'Account settings are available when you sign in with a username and password. You are signed in with an access token.' })));
+    return;
+  }
+  CSRF = me.csrf;
+  sessionStorage.setItem('csrf', me.csrf);
+
+  const cur = inp('password', 'current-password');
+  const nw = inp('password', 'new-password');
+  const nw2 = inp('password', 'new-password');
+  const code = inp('text', 'one-time-code');
+  const pw = el('div', { className: 'card' }, el('h2', { textContent: 'Change password' }),
+    field('Current password', cur), field('New password (12 or more characters)', nw), field('Repeat the new password', nw2),
+    field('Authenticator code', code),
+    el('button', { textContent: 'Change password', onclick: async () => {
+      if (nw.value !== nw2.value) return msg('The two passwords do not match.', true);
+      const j = await post('password', { current: cur.value, password: nw.value, code: code.value });
+      if (!j.success) return msg(j.error || 'Failed.', true);
+      msg('Password changed. Other sessions were signed out.');
+      render();
+    } }));
+
+  const cur2 = inp('password', 'current-password');
+  const code2 = inp('text', 'one-time-code');
+  const out = el('div');
+  const bc = el('div', { className: 'card' }, el('h2', { textContent: 'Backup codes' }),
+    el('div', { className: 'note', textContent: me.backup_left + ' unused codes left. Making new codes cancels the old ones.' }),
+    field('Current password', cur2), field('Authenticator code', code2),
+    el('button', { textContent: 'Make new backup codes', onclick: async () => {
+      const j = await post('backup', { current: cur2.value, code: code2.value });
+      if (!j.success) return msg(j.error || 'Failed.', true);
+      out.replaceChildren(el('pre', { textContent: j.backup_codes.join('\n'), style: 'user-select:all' }), el('div', { className: 'note', textContent: 'Save these now. They are not shown again.' }));
+    } }), out);
+
+  const table = el('table');
+  table.append(el('tr', {}, ...['Signed in', 'Last active', 'Address', 'Browser', ''].map((h) => el('th', { textContent: h }))));
+  for (const s of me.sessions) {
+    table.append(el('tr', {}, el('td', { textContent: when(s.created_at) }), el('td', { textContent: when(s.last_seen) }),
+      el('td', { textContent: s.ip || '' }), el('td', { textContent: (s.ua || '').slice(0, 60) }),
+      el('td', {}, s.current ? el('span', { className: 'pill ok', textContent: 'This session' })
+        : el('button', { className: 'small alt', textContent: 'Sign out', onclick: async () => { await post('sessions/revoke', { id: s.id }); render(); } }))));
+  }
+  const ses = el('div', { className: 'card' }, el('h2', { textContent: 'Sessions' }), table,
+    el('button', { className: 'alt', textContent: 'Sign out everywhere else', onclick: async () => { await post('sessions/revoke', { all: true }); msg('Other sessions signed out.'); render(); } }));
+
+  const pl = await post('passkey/list');
+  const pkName = el('input', { size: 24, placeholder: 'Name, for example Thetis key', maxLength: 40 });
+  const pkTable = el('table');
+  pkTable.append(el('tr', {}, ...['Name', 'Kind', 'Address', 'Added', 'Last used', ''].map((h) => el('th', { textContent: h }))));
+  for (const p of (pl.passkeys || [])) {
+    pkTable.append(el('tr', {}, el('td', { textContent: p.name || '' }),
+      el('td', { textContent: p.device_type === 'singleDevice' ? 'Device-bound' : 'Synced' }),
+      el('td', { textContent: p.rp_id }), el('td', { textContent: when(p.created_at) }), el('td', { textContent: p.last_used ? when(p.last_used) : 'never' }),
+      el('td', {}, el('button', { className: 'small danger', textContent: 'Remove', onclick: async () => {
+        if (!confirm('Remove ' + p.name + '?')) return;
+        const j = await step('passkey/remove', { id: p.id });
+        if (!j.success) return msg(j.error || 'Failed.', true);
+        render();
+      } }))));
+  }
+  const pkCard = el('div', { className: 'card' }, el('h2', { textContent: 'Passkeys and security keys' }),
+    el('div', { className: 'note', textContent: 'A passkey only works on the address where you added it' + (pl.here ? ' (this page: ' + pl.here + ')' : '') + '. Add at least two, for example a security key and a second one kept somewhere safe.' }),
+    (pl.passkeys || []).length ? pkTable : el('div', { className: 'note', textContent: 'No passkeys yet.' }),
+    field('Name for the new key', pkName),
+    el('button', { textContent: 'Add passkey or security key', onclick: async () => {
+      if (!window.HTDWebAuthn || !HTDWebAuthn.supported()) return msg('This browser or address cannot use passkeys. Use https or localhost.', true);
+      const o = await step('passkey/register/options');
+      if (!o.success) return msg(o.error || 'Failed.', true);
+      let resp;
+      try { resp = await HTDWebAuthn.create(o.options); } catch (e) {
+        return msg(e && e.name === 'NotAllowedError' ? 'The request was cancelled or timed out.' : 'Passkey error: ' + (e && e.message), true);
+      }
+      const j = await step('passkey/register/verify', { response: resp, name: pkName.value });
+      if (!j.success) return msg(j.error || 'Failed.', true);
+      msg('Added ' + j.name + '.');
+      render();
+    } }));
+
+  box.append(el('div', { className: 'card' }, el('h2', { textContent: me.name }), el('div', { className: 'note', textContent: 'Username: ' + me.username + '. Two-step sign-in is on.' })), pkCard, pw, bc, ses);
+}
+
+(async () => {
+  await UI.boot('account', 'Account');
+  render();
+})();
+</script>
+</body>
+</html>
