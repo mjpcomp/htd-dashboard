@@ -32,7 +32,6 @@ Caddy gets and renews the certificate itself and handles WebSockets without extr
 
        git clone https://github.com/mjpcomp/htd-dashboard.git
        cd htd-dashboard
-       git checkout main-custom
        npm install
 
 3. Create the settings:
@@ -60,8 +59,8 @@ Caddy gets and renews the certificate itself and handles WebSockets without extr
 2. Create a user and fetch the code:
 
        sudo useradd --system --home /opt/dashboard --shell /usr/sbin/nologin dashboard
-       sudo git clone -b main-custom https://github.com/mjpcomp/htd-dashboard.git /opt/dashboard
-       cd /opt/dashboard/dashboard-server
+       sudo git clone https://github.com/mjpcomp/htd-dashboard.git /opt/dashboard
+       cd /opt/dashboard
        sudo npm install --omit=dev
        sudo cp security.example.json security.json
 
@@ -76,7 +75,7 @@ Caddy gets and renews the certificate itself and handles WebSockets without extr
 
        sudo chmod 600 /etc/dashboard.env
        sudo mkdir -p /var/lib/dashboard && sudo chown dashboard: /var/lib/dashboard
-       sudo chown -R dashboard: /opt/dashboard/dashboard-server/logs /opt/dashboard/dashboard-server/audit-archive 2>/dev/null || true
+       sudo chown -R dashboard: /opt/dashboard/logs /opt/dashboard/audit-archive 2>/dev/null || true
 
 4. Create `/etc/systemd/system/dashboard.service`:
 
@@ -86,13 +85,13 @@ Caddy gets and renews the certificate itself and handles WebSockets without extr
 
        [Service]
        User=dashboard
-       WorkingDirectory=/opt/dashboard/dashboard-server
+       WorkingDirectory=/opt/dashboard
        EnvironmentFile=/etc/dashboard.env
        ExecStart=/usr/bin/node server.js
        Restart=on-failure
        NoNewPrivileges=true
        ProtectSystem=full
-       ReadWritePaths=/var/lib/dashboard /opt/dashboard/dashboard-server
+       ReadWritePaths=/var/lib/dashboard /opt/dashboard
 
        [Install]
        WantedBy=multi-user.target
@@ -135,7 +134,7 @@ The image uses Node 22, runs as a non-root user, and keeps the database in the `
 
 ## Recovery and checks
 
-`localauth.js` has a command line for lockouts and lost devices. Run it from the `dashboard-server` folder, with the same environment as the server (`DB_PATH` and `SECRET_KEY`). In Docker, run it inside the container, for example `docker compose exec dashboard node localauth.js list`.
+`localauth.js` has a command line for lockouts and lost devices. Run it from the project folder, with the same environment as the server (`DB_PATH` and `SECRET_KEY`). In Docker, run it inside the container, for example `docker compose exec dashboard node localauth.js list`.
 
 | Command | What it does |
 | --- | --- |

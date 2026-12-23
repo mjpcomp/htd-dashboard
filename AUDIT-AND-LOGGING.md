@@ -16,7 +16,7 @@ Settings live in `security.json` (copy the `audit` and `logging` sections from `
 "logging": { "file": true, "dir": "logs", "max_mb": 10, "keep": 10 }
 ```
 
-- Relative folders are relative to the `dashboard-server` folder. Use absolute paths to put them on another drive.
+- Relative folders are relative to the project folder. Use absolute paths to put them on another drive.
 - The server log is capped at about `max_mb` x (`keep` + 1). Set `"file": false` if the host already rotates console output (a service wrapper, systemd, Docker).
 - Audit entries older than `retention_days` are written to compressed monthly files in `archive_dir` (`audit-YYYY-MM.jsonl.gz`) and then removed from the database. They are removed only after the archive write succeeds. Copy the archive folder to storage that the server cannot modify if you need a tamper-resistant record.
 
