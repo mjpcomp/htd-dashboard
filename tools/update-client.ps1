@@ -5,7 +5,8 @@
 .DESCRIPTION
   1. Finds the installed HopToDesk.exe and reads its version and its processor type from the file itself, so a
      32-bit client on a 64-bit PC gets the 32-bit installer.
-  2. Reads the newest version and the SHA-256 of the matching installer from https://dl.hoptodesk.com/latest.json.
+  2. Reads the newest version, the download address and the SHA-256 of the matching installer from
+     https://dl.hoptodesk.com/latest.json.
   3. If the installed version is older, downloads that installer, checks its SHA-256 and runs it with --silent-install.
      HopToDesk documents that running the installer again updates an installed client in place and keeps its ID,
      settings and enrollment.
@@ -18,10 +19,7 @@
   Report the installed and newest versions and change nothing.
 
 .PARAMETER LatestUrl
-  Where the newest version and the installer hashes are read from.
-
-.PARAMETER BaseUrl
-  Where the release installers are downloaded from (BaseUrl/<version>/<file>).
+  Where the newest version, download addresses and installer hashes are read from.
 
 .NOTES
   Exit codes: 0 up to date, updated, skipped or not installed; 2 the installer finished but the new version was not
@@ -30,8 +28,7 @@
 [CmdletBinding()]
 param(
   [switch]$CheckOnly,
-  [string]$LatestUrl = 'https://dl.hoptodesk.com/latest.json',
-  [string]$BaseUrl = 'https://dl.hoptodesk.com/releases'
+  [string]$LatestUrl = 'https://dl.hoptodesk.com/latest.json'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,9 +92,12 @@ try {
   if ($installed -ge $latest) { Write-Output "NOTHING TO DO: up to date ($installed) on $env:COMPUTERNAME"; exit 0 }
   if ($CheckOnly) { Write-Output "UPDATE AVAILABLE: $installed -> $latest on $env:COMPUTERNAME (check only, nothing changed)"; exit 0 }
 
+  $url = if ($entry.url) { [string]$entry.url } else { "https://dl.hoptodesk.com/$name" }
+  if ($url -notmatch '^https://dl\.hoptodesk\.com/[A-Za-z0-9._-]+$') { throw "Unexpected download address in latest.json: $url" }
+
   New-Item -ItemType Directory -Force $work | Out-Null
   $installer = Join-Path $work $name
-  Invoke-WebRequest -Uri "$BaseUrl/$($entry.version)/$name" -OutFile $installer -UseBasicParsing
+  Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
   $hash = (Get-FileHash $installer -Algorithm SHA256).Hash
   if ($hash -ne [string]$entry.sha256) { throw "SHA-256 of $name does not match latest.json (got $hash)" }
 

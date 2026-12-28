@@ -33,9 +33,9 @@ HopToDesk has no policy or setting that makes the standard client update itself.
 
 The script does this:
 
-1. Finds `HopToDesk.exe` (from the service, or in the usual Program Files folders) and reads its version and its processor type from the file. A 32-bit client gets the 32-bit installer, a 64-bit client the 64-bit installer and an ARM64 client the ARM64 installer, so an update never creates a second copy in another folder. That covers a 32-bit client on a 64-bit PC, such as one installed from the website's default download.
-2. Reads the newest version and the SHA-256 of that installer from `https://dl.hoptodesk.com/latest.json`.
-3. If the installed version is older, downloads the installer from `https://dl.hoptodesk.com/releases/<version>/`, checks its SHA-256, and runs it with `--silent-install`. HopToDesk documents that running the installer again updates an installed client in place and keeps its ID, settings and enrollment.
+1. Finds `HopToDesk.exe` (from the service, or in the usual Program Files folders) and reads its version and its processor type from the file. A 32-bit client gets the 32-bit installer (`HopToDesk.exe`), a 64-bit client the 64-bit installer (`HopToDesk64.exe`) and an ARM64 client the ARM64 installer (`hoptodesk-arm64.exe`), so an update never creates a second copy in another folder. That covers a 32-bit client on a 64-bit PC, such as one installed from the website's default download.
+2. Reads the newest version, the download address and the SHA-256 of that installer from `https://dl.hoptodesk.com/latest.json`.
+3. If the installed version is older, downloads the installer from the address in `latest.json` (it must be an `https://dl.hoptodesk.com/` address), checks its SHA-256, and runs it with `--silent-install`. HopToDesk documents that running the installer again updates an installed client in place and keeps its ID, settings and enrollment.
 4. Waits up to two minutes for the service to run with the new version, then reports.
 
 Exit codes: 0 up to date, updated, not installed or skipped; 2 the installer finished but the new version was not confirmed; 1 failed (no version found for that build, download or hash problem, installer error). The output starts lines with `NOTHING TO DO`, `UPDATE AVAILABLE`, `APPLIED`, `WARNING` or `FAILED` so they are easy to read in Action1's run history.
@@ -54,6 +54,6 @@ Add the script to the Action1 script library and run it from a recurring automat
 
 ### What to know
 
-- The version and hashes come from the same server as the installers. The hash check catches a damaged or wrong download, not a compromised server. The website lists the same SHA-256 values if you want to compare them.
-- The format of `latest.json` was taken from a public package manifest, not from HopToDesk documentation. If HopToDesk changes it, the script stops with `FAILED: latest.json has no version and sha256` instead of guessing.
+- The version, address and hash come from the same server as the installers. The hash check catches a damaged or wrong download, not a compromised server. The website lists the same SHA-256 values if you want to compare them.
+- The field names the script reads (`files`, then the installer name, then `version`, `sha256` and `url`) match a copy of `latest.json` generated on 2026-12-28. `latest.json` also has a `seal` value for most files, which this script does not use. If HopToDesk changes the format, the script stops with `FAILED: latest.json has no version and sha256` instead of guessing.
 - A client that was made with Client Builder (a custom build) is a different app. The script updates the standard `HopToDesk` service only.
