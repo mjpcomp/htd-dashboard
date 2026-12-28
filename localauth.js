@@ -84,7 +84,7 @@ const defaultConfig = () => ({
   limits: { ip_attempts: 30, window_minutes: 10 },
   session: { idle_minutes: num(process.env.SESSION_IDLE_MINUTES, 120), max_hours: num(process.env.SESSION_MAX_HOURS, 12), stepup_minutes: 10 },
   branding: { product_name: '', tagline: '', points: [], company_name: '', contact_email: '', privacy_email: '', security_email: '', legal_effective_date: '', retention: '', network_provider: '', show_legal: true, logo_style: 'auto', logo_height: 96 },
-  webauthn: { rp_id: '', rp_name: 'Device Dashboard', origins: [], require_device_bound: false, allow_totp_fallback: true, allow_localhost: true },
+  webauthn: { rp_id: '', rp_name: 'Device Dashboard', origins: [], require_device_bound: false, allow_totp_fallback: true, allow_localhost: false },
   trusted_ips: [],
   _bl: null
 });
