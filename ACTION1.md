@@ -57,3 +57,11 @@ Add the script to the Action1 script library and run it from a recurring automat
 - The version, address and hash come from the same server as the installers. The hash check catches a damaged or wrong download, not a compromised server. The website lists the same SHA-256 values if you want to compare them.
 - The field names the script reads (`files`, then the installer name, then `version`, `sha256` and `url`) match a copy of `latest.json` generated on 2026-12-28. `latest.json` also has a `seal` value for most files, which this script does not use. If HopToDesk changes the format, the script stops with `FAILED: latest.json has no version and sha256` instead of guessing.
 - A client that was made with Client Builder (a custom build) is a different app. The script updates the standard `HopToDesk` service only.
+
+## Turning on Remote Terminal
+
+Remote Terminal is off by default on the client, and a dashboard policy of Allow does not switch it on (see `docs/POLICY.md`). `tools/set-terminal.ps1` turns it on and leaves the other settings alone. It finds the installed HopToDesk (32-bit or 64-bit), exports the settings and reads `enable-terminal`, stops if it is already on, otherwise imports a settings file that holds only `enable-terminal`, exports again and checks the value. A PC without HopToDesk is left alone. Add `-Off` to turn it off, or `-CheckOnly` to report the current value.
+
+Exit codes: 0 already as wanted, changed or not installed; 2 the import ran but the new value was not confirmed; 1 failed. Output lines start with `NOTHING TO DO`, `CHANGE NEEDED`, `APPLIED`, `WARNING` or `FAILED`.
+
+The import itself was tested by hand on two PCs (one 32-bit and one 64-bit install), and Remote Terminal connected afterwards. The script is the same steps with the checks added, and was not run as written when it was published. Try `-CheckOnly` on one PC first, then run it without the switch. The import needs administrator rights, which Action1 runs as.

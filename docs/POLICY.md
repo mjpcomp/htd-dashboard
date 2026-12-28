@@ -29,6 +29,8 @@ A locked setting cannot be adjusted:
 - When a new lock makes saved group or device values ineffective, setGlobalPolicy lists them in `ignored`, and the Policy page reports the counts. The values stay stored and apply again if the lock is removed.
 - getEffectivePolicy returns the list of locked keys.
 
+A lock applies to the policy layers on the dashboard. It does not lock the setting inside the HopToDesk client: with Remote Terminal set to Allow and locked, a user could still switch it on and off in the client's Settings.
+
 ## Devices in several groups
 
 The groups of a device are merged into one group layer before the device override is applied. When two groups set the same key:
@@ -43,6 +45,7 @@ The Effective policy view shows each layer and the groups the device belongs to.
 ## Setting values
 
 - Deny settings (file_transfer, clipboard, keyboard, audio, remote_printing, terminal, tunnel, kvm, sensor_reads, usb_devices): false blocks, true allows.
+- Allow means not blocked. It does not switch the client's own setting on. For terminal on client 1.46.99, a policy of Allow (locked) left Remote Terminal off on a PC where it was off: the connection failed with "Terminal is not enabled on the remote machine", and the user could still change the setting in the client. To turn it on, import a settings file (see CLIENT-SETTINGS.md and `tools/set-terminal.ps1`).
 - Force settings (recording, require_approval, direct_connections, remote_printing_on, skip_approval_file_transfer, skip_approval_terminal, settings_admin_only, keep_screen_on, lock_after_session): true forces the setting on.
 - Numbers: approval_countdown (0 to 300 seconds), recording_retention_days (0 to 3650), session_timeout (0 to 1000000).
 - session_rights_strictest: an object that is passed to the client unchanged. It has no editor in the dashboard.
