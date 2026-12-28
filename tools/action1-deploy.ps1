@@ -23,7 +23,7 @@
 Write-Output "START on $env:COMPUTERNAME"
 $InviteCode = ([string]$InviteCode).Trim().Trim([char]39, [char]34).Trim()
 $DashboardHost = 'dashboard.example.com'                              # EDIT ME
-$ExpectedBlobSha = 'd94bd6f7a227a1e65acb6ad00e8ccb5de9457cfd'          # git blob SHA of the reviewed install-client.ps1
+$ExpectedBlobSha = 'eb71d340a8ce6f4741e3674c6813cd536cb3e53c'          # git blob SHA of the reviewed install-client.ps1
 $app = @('ProgramW6432','ProgramFiles','ProgramFiles(x86)') |
     ForEach-Object { [Environment]::GetEnvironmentVariable($_) } | Where-Object { $_ } | Select-Object -Unique |
     ForEach-Object { Join-Path $_ 'HopToDesk\HopToDesk.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1

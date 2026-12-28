@@ -51,8 +51,11 @@ if ($DashboardHost -match '^[a-z]+://|/') { Fail 'DashboardHost must be a bare h
 if (-not (Test-Path $InstallerPath)) { Fail "Installer not found: $InstallerPath" }
 if (-not (Test-Path $ApiTemplate)) { Fail "api.json template not found: $ApiTemplate" }
 
-$app = Join-Path ${env:ProgramFiles(x86)} 'HopToDesk\HopToDesk.exe'
-if (Test-Path $app) { Write-Output 'HopToDesk is already installed. Nothing to do.'; exit 0 }
+# The 32-bit and 64-bit installers use different folders, so look in all of them.
+$app = @('ProgramW6432','ProgramFiles','ProgramFiles(x86)') |
+  ForEach-Object { [Environment]::GetEnvironmentVariable($_) } | Where-Object { $_ } | Select-Object -Unique |
+  ForEach-Object { Join-Path $_ 'HopToDesk\HopToDesk.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($app) { Write-Output "HopToDesk is already installed (found at $app). Nothing to do."; exit 0 }
 
 # 1. api.json
 $json = [IO.File]::ReadAllText($ApiTemplate).Replace('{{DASHBOARD_HOST}}', $DashboardHost)
