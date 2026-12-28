@@ -164,37 +164,42 @@ Back up three things: the database, `security.json`, and `SECRET_KEY`. Copy `aud
 
 ## Updating
 
-### How you learn there is an update
+The sidebar (bottom left) shows the running version, for example `2026-12-28 #03`. The number is a date plus a revision. An unrestricted global admin also sees an Update available note under it, and a message once per browser session, when the `version.json` on GitHub is newer. The server looks about 5 seconds after it starts and then every 6 hours, so a new release can take up to 6 hours to be noticed. Restarting the service checks straight away. Set `UPDATE_CHECK=off` to stop the check, or `UPDATE_CHECK_URL` to look at your own copy.
 
-The sidebar (bottom left) shows the running version, for example `2026-12-28 #02`. The number is a date plus a revision. An unrestricted global admin also sees an Update available note under it, and a message once per browser session, when the `version.json` on GitHub is newer. The server looks about 5 seconds after it starts and then every 6 hours, so a new release can take up to 6 hours to be noticed. Restarting the service checks straight away. Set `UPDATE_CHECK=off` to stop the check, or `UPDATE_CHECK_URL` to look at your own copy.
+The dashboard never updates itself. You pull the new code and restart. On Linux, `tools/update.sh` does that safely.
 
-The dashboard never updates itself. You pull the new code and restart.
+### Linux: the update script
 
-### Linux (systemd, `/opt/dashboard`)
+Run it as root from the application folder:
 
-1. Take a backup first. A virtual machine snapshot is the simplest. Otherwise copy the database with SQLite's backup command (`sudo apt install sqlite3`):
+    cd /opt/dashboard
+    sudo bash tools/update.sh --check      # report only. Exit code 10 means an update is available
+    sudo bash tools/update.sh              # show what changed, ask, then update
+    sudo bash tools/update.sh --rollback   # go back to the version before the last update
 
-       sudo sqlite3 /var/lib/dashboard/dashboard.db ".backup '/root/dashboard-$(date +%F).db'"
+An update does this, in order:
 
-   The server creates or alters database tables when it starts, and an older version may not read a database that a newer one has changed. The backup is your way back.
-2. Pull the new code and restart:
+1. Fetches from GitHub and shows the running and available versions and the list of changes. It stops if the checkout has local edits, is not on `main`, or cannot be fast-forwarded.
+2. Asks before going on. `--yes` skips the question.
+3. Saves a backup in `/var/backups/dashboard/<date-time>`: a consistent copy of the database, the environment file and `security.json`. Only root can read it, because the environment file holds `SECRET_KEY`. The newest 10 are kept. If the database backup fails, nothing is changed.
+4. Pulls the new code as the account that owns the folder (so git does not complain about ownership), runs `npm install --omit=dev`, and checks every `.js` file for syntax errors.
+5. Restarts the service and waits up to 30 seconds for it to answer on `/healthz` and stay up.
+6. If step 4 or 5 fails, puts the old code back and restarts it.
 
-       cd /opt/dashboard
-       sudo git pull --ff-only
-       sudo npm install --omit=dev
-       sudo systemctl restart dashboard
+The script writes a log to `/var/log/dashboard-update.log`. It uses these optional environment variables: `APP_DIR` (default `/opt/dashboard`), `SERVICE` (`dashboard`), `ENV_FILE` (`/etc/dashboard.env`), `BRANCH` (`main`), `BACKUP_DIR`, `KEEP` and `LOG`. It reads `DB_PATH`, `PORT` and `SECURITY_CONFIG` from the environment file.
 
-   `/etc/dashboard.env`, `security.json`, the database, `logs` and `audit-archive` are not in git, so the pull does not touch them. If `git pull` refuses because tracked files were edited, put those edits aside (`sudo git stash`) rather than forcing it.
-3. Check the start-up lines:
+`--rollback` puts the code back to the commit recorded before the last update. It does not change the database. If an update changed the database, restore the backup too: stop the service, copy `dashboard.db` from the backup folder over the file named by `DB_PATH`, give it back to the service account (`sudo chown dashboard: <file>`), and start the service. Delete the old `-wal` and `-shm` files next to the database first.
 
-       sudo journalctl -u dashboard -n 40 --no-pager
+Devices reconnect by themselves within seconds, and signed-in admins stay signed in, because sessions are kept in the database. Reload the admin pages with Ctrl+F5 afterwards.
 
-   Look for `dashboard version <new number>`, `local sign-in is on`, and the `[config]` lines. A line starting `[update] a newer dashboard version is available` means the version is still behind GitHub.
-4. Reload the admin pages with Ctrl+F5 so the browser fetches the new scripts. The sidebar shows the new version.
+### Linux: by hand
 
-Devices reconnect by themselves within seconds, and signed-in admins stay signed in, because sessions are kept in the database.
+    sudo -H -u dashboard git -C /opt/dashboard pull --ff-only
+    cd /opt/dashboard && sudo npm install --omit=dev
+    sudo systemctl restart dashboard
+    sudo journalctl -u dashboard --since "1 minute ago" --no-pager | grep -v "POST /admin/api"
 
-To go back, find the earlier commit with `sudo git log --oneline -5`, run `sudo git checkout <commit>` and restart. If the update changed the database, restore the backup too. To update again later, run `sudo git checkout main` first.
+Replace `dashboard` in the first line with the account that owns `/opt/dashboard` (`ls -ld /opt/dashboard/.git`). Running `sudo git` as another user fails with "detected dubious ownership". Take a virtual machine snapshot or a database backup first.
 
 ### Windows and Docker
 
