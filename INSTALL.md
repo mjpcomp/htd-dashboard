@@ -55,6 +55,28 @@ Caddy gets and renews the certificate itself and handles WebSockets without extr
 
 ## Linux
 
+### Quick setup on Ubuntu
+
+For an Ubuntu Server behind a Cloudflare Tunnel that runs on another machine, `tools/setup-dashboard.sh` does the manual steps below. Download it and run it with sudo:
+
+    curl -fsSL https://raw.githubusercontent.com/mjpcomp/htd-dashboard/main/tools/setup-dashboard.sh -o setup-dashboard.sh
+    sudo bash setup-dashboard.sh
+
+It asks for the dashboard hostname, the IP address of the machine that runs cloudflared, and the sign-in identity of the first global admin. To skip the questions, pass them in: `sudo env HOST=htd.example.com TUNNEL_IP=10.0.0.5 ADMIN=you@example.com bash setup-dashboard.sh`.
+
+Then it does this:
+
+1. Installs the packages and Node.js 24.
+2. Creates the `dashboard` account and clones the code into `/opt/dashboard`, owned by that account.
+3. Writes `/etc/dashboard.env` with a new `SECRET_KEY` and `ADMIN_TOKEN`, and creates `security.json` with your hostname as the passkey `rp_id`.
+4. Installs and starts the systemd service.
+5. Turns on the firewall with SSH open and port 3000 open only to the machine that runs cloudflared. Set `SKIP_FIREWALL=1` to leave the firewall alone.
+6. Checks `/healthz` and prints the route to add in Cloudflare.
+
+Running it again is safe. It keeps the existing settings, pulls the latest code and rewrites the service file. Copy `SECRET_KEY` somewhere safe straight away (`sudo grep SECRET_KEY /etc/dashboard.env`). Update later with `tools/update.sh` (see Updating).
+
+### Manual setup
+
 1. Install Node.js 22.13 or newer and git.
 2. Create a user and fetch the code:
 
