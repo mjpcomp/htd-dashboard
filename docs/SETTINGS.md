@@ -6,7 +6,7 @@ Settings live in three places.
 | --- | --- | --- |
 | Environment variables | Server address, admin sign-in method, secrets, private network | Edit the environment and restart. For the Linux install in `INSTALL.md` that is `/etc/dashboard.env`. |
 | `security.json` | Lockout, rate limits, sessions, passkeys, sign-in page branding, audit and log retention | Edit the file. It is read at startup and re-read while the server runs (the audit and logging settings about once a minute). Restart if in doubt. It cannot be changed from the dashboard. |
-| The dashboard | Shared token, quarantine and reviewers, webhooks, policies, roles and scopes | Admin pages. Saved in the database. |
+| The dashboard | Shared token, quarantine and reviewers, webhooks, policies, roles and scopes, logo | Admin pages. Saved in the database. |
 
 ## security.json
 
@@ -53,7 +53,7 @@ This is not an allowlist and it does not restrict who can sign in. Sign-in attem
 
 ### branding
 
-Shown on the sign-in page and in the legal text. Text has control characters and angle brackets removed.
+Shown on the sign-in page and in the legal text. Text has control characters and angle brackets removed. The email addresses are not in the page itself: they are only shown when someone clicks Show email address on a legal page, and that request is rate limited.
 
 | Key | Default | Limit | Notes |
 | --- | --- | --- | --- |
@@ -69,11 +69,28 @@ Shown on the sign-in page and in the legal text. Text has control characters and
 | `logo_style` | auto | `auto`, `transparent` or `plate` | How the logo sits on the page. |
 | `logo_height` | 96 | whole number, 32 to 220 | Logo height in pixels. |
 
-The logo image itself is not in this file. An admin uploads it in the dashboard.
+### Logo
+
+The logo image is not in `security.json`. A global admin uploads it in the dashboard and it is stored in the database, so every admin sees the same one. It must be a PNG, SVG, JPEG, WebP or GIF of at most 512 KB, and the file content must match its type. Saving and clearing are audited as `save_logo` and `clear_logo`.
 
 ### audit and logging
 
-Retention, storage limits and log rotation are explained in `AUDIT-AND-LOGGING.md`.
+What these settings do is explained in `AUDIT-AND-LOGGING.md`. The same rules apply as above: an invalid value is ignored with a warning and the default is used, and an unreadable file is rejected with the previous settings kept. The file is re-read about once a minute.
+
+| Key | Default | Allowed |
+| --- | --- | --- |
+| `audit.retention_days` | 365 | whole number, 30 to 3650 |
+| `audit.archive_dir` | `audit-archive` | folder path, up to 260 characters, no control characters. Relative paths are relative to the application folder. |
+| `audit.max_db_mb` | 2048 | 1 to 1048576 |
+| `audit.reserve_percent` | 10 | 0 to 100 |
+| `audit.min_free_mb` | 500 | 0 to 1048576. `0` turns off the free-disk check. |
+| `audit.when_full` | `block` | `block` or `continue` |
+| `logging.file` | true | true or false |
+| `logging.dir` | `logs` | folder path, same rules as `archive_dir` |
+| `logging.max_mb` | 10 | 1 to 1024 |
+| `logging.keep` | 10 | whole number, 1 to 100 |
+
+Audit entries written by this part: `audit_config_loaded`, `audit_config_reloaded`, `audit_config_rejected`, `audit_storage` (when the storage level changes) and `audit_archive`.
 
 ## Environment variables
 
@@ -87,7 +104,8 @@ Retention, storage limits and log rotation are explained in `AUDIT-AND-LOGGING.m
 | `SECURITY_CONFIG` | `./security.json` | Path of the security settings file. |
 | `ACCOUNT_ID`, `ACCOUNT_NAME` | `acct-1`, `My Organization` | Account details sent to devices. `ACCOUNT_ID` must not start with `DASH-`. |
 | `MAX_DEVICES` | `0` | Cap on enrolled devices. `0` means no cap. |
-| `UPDATE_CHECK` | on | Set to `off` to stop the check for a newer version on GitHub. |
+| `UPDATE_CHECK` | on | Set to `off` to stop the check for a newer version. The check runs shortly after start and then every 6 hours. Only unrestricted global admins see the result. |
+| `UPDATE_CHECK_URL` | the repo's raw `version.json` on GitHub | Where the check looks. Point it at your own copy of `version.json` if you run a fork. |
 | `DEBUG_EVENTS` | off | When set, the log records the name of every event a device sends. For troubleshooting only. |
 
 ### Admin sign-in
@@ -107,11 +125,11 @@ Retention, storage limits and log rotation are explained in `AUDIT-AND-LOGGING.m
 
 ### First-layer admin method (AUTH_MODE)
 
-`AUTH_MODE` chooses how requests that have no signed-in session are authenticated. Sessions from local sign-in are checked first.
+`AUTH_MODE` chooses how requests that have no signed-in session are authenticated. Sessions from local sign-in are checked first. `docs/DEPLOY.md` has the Cloudflare Tunnel and Access setup.
 
 | Mode | What it needs | Notes |
 | --- | --- | --- |
-| `token` (default) | `ADMIN_TOKEN` | The shared bearer token. The server will not start without it. |
+| `token` (default) | `ADMIN_TOKEN` | The shared bearer token. The server will not start without it, even when tokens are locked out by sign-in setup. |
 | `proxy` | `AUTH_PROXY_SECRET` | Trusts a header set by your own proxy. `AUTH_PROXY_HEADER` (default `x-forwarded-user`) names the header with the user, and `AUTH_PROXY_SECRET_HEADER` (default `x-proxy-secret`) the header carrying the secret. Without a secret the server refuses to start, unless `AUTH_PROXY_INSECURE=true` and the app is reachable only through the proxy. |
 | `cf-access` | `CF_ACCESS_TEAM`, `CF_ACCESS_AUD` | Checks the signed Cloudflare Access token on each request: signature, audience, issuer and expiry. |
 | `none` | nothing | No first-layer authentication. The server logs a warning. |
@@ -129,8 +147,9 @@ Extra variables for these modes:
 | `SIGNAL_HOST`, `SIGNAL_PORT` | none, `80` | Signal server pushed to devices at enrollment. |
 | `SIGNAL_SSL_HOST`, `SIGNAL_SSL_PORT` | none, `443` | TLS signal server. |
 | `TURN_HOST`, `TURN_PORT`, `TURN_USERNAME`, `TURN_PASSWORD`, `TURN_PROTOCOL` | none, `3478`, empty, empty, `turn` | Relay server pushed to devices. Only sent when `TURN_HOST` is set. |
-| `ENABLE_RUN_COMMAND`, `ENABLE_RAW_MCP` | off | Risky features. Off unless set to `true`. |
-| `ALLOW_PERMANENT_SKIP_CODES` | off | Allows invite codes that skip quarantine to have no expiry and no device limit. For closed networks only. |
+| `ENABLE_RUN_COMMAND` | off | Allows the run-command action on devices. It also needs the `backstage.command` permission and a confirmation. Commands time out after 30 seconds by default, and 120 at most. |
+| `ENABLE_RAW_MCP` | off | Allows raw `tools/call` requests to a device. Off, only the named Backstage operations work. |
+| `ALLOW_PERMANENT_SKIP_CODES` | off | Allows invite codes that skip quarantine to have no expiry and no device limit, and an expiry longer than 90 days. For closed networks only. |
 
 The network settings are sent only to a device with a valid invite code or a registered device key, and only when `SIGNAL_HOST` or `SIGNAL_SSL_HOST` is set. Without them the client logs `getNetworkSettingsByInvite: not successful or not available`, which is harmless.
 
@@ -142,7 +161,23 @@ The network settings are sent only to a device with a valid invite code or a reg
 | Roles, permissions, group scope, personal tokens | Admins | `docs/ADMINS.md` |
 | Quarantine on or off, reviewers, enrollment webhook | New devices, Settings | `ENROLLMENT.md` |
 | Invite codes: label, expiry, device limit, skip quarantine | New devices, Invite codes | `ENROLLMENT.md` |
-| Ticket webhook, signing secret and branding shown in the client | Tickets, Settings | `docs/TICKETS.md` |
+| Ticket webhook, signing secret, branding shown in the client, retention | Tickets, Settings | `docs/TICKETS.md` |
 | Global, group and per-device policy | Policy | `docs/POLICY.md` |
 | Client settings pushed to devices | Devices | `docs/CLIENT-SETTINGS.md` |
-| Logo image | Branding upload in the admin pages | Not stored in `security.json` |
+| Logo image | Dashboard, global admins only | The Logo section above |
+
+## Limits
+
+| Item | Limit |
+| --- | --- |
+| Device note | 4000 characters. The Devices list shows the first 200. |
+| Tags | 20 per device, 30 characters each. Duplicates are dropped. |
+| Admin display name, role name, group name | 60 characters. |
+| Invite code label | 80 characters. |
+| Invite code expiry and uses | 365 days (8760 hours) and 100,000 uses. Codes that skip quarantine: 90 days, unless `ALLOW_PERMANENT_SKIP_CODES` is on. |
+| Webhook URL and secret | 500 and 200 characters. The URL must start with `http://` or `https://`. |
+| Webhook delivery | 3 attempts, 10 seconds each, with a 2 and then 4 second pause. |
+| Devices per bulk action | Remove 200. Backstage and wake 100, 8 at a time. Approve or send to quarantine 200. Client settings 200. Set one password 500. |
+| Connection password | 8 to 64 characters: letters, digits and `_ . ~ -`. A generated password is 16 characters and leaves out look-alike characters such as 0, O, 1, l and I. |
+| Raw MCP request | Times out after 30 seconds. |
+| Tickets | See `docs/TICKETS.md`. |
