@@ -25,4 +25,35 @@
 
 - The invite code is visible on the installer's command line and in Action1's run history. Use an expiry and a device limit, and revoke the code afterwards.
 - The installer is downloaded from `dl.hoptodesk.com` and is not signature-checked by this script.
-- A PC that already has HopToDesk exits 0 and is left alone.
+- A PC that already has HopToDesk exits 0 and is left alone. To update such a PC, use `tools/update-client.ps1` (next section).
+
+## Keeping the client up to date
+
+HopToDesk has no policy or setting that makes the standard client update itself. `tools/update-client.ps1` updates a PC that already has HopToDesk, and does nothing on a PC without it.
+
+The script does this:
+
+1. Finds `HopToDesk.exe` (from the service, or in the usual Program Files folders) and reads its version and its processor type from the file. A 32-bit client gets the 32-bit installer, a 64-bit client the 64-bit installer and an ARM64 client the ARM64 installer, so an update never creates a second copy in another folder. That covers a 32-bit client on a 64-bit PC, such as one installed from the website's default download.
+2. Reads the newest version and the SHA-256 of that installer from `https://dl.hoptodesk.com/latest.json`.
+3. If the installed version is older, downloads the installer from `https://dl.hoptodesk.com/releases/<version>/`, checks its SHA-256, and runs it with `--silent-install`. HopToDesk documents that running the installer again updates an installed client in place and keeps its ID, settings and enrollment.
+4. Waits up to two minutes for the service to run with the new version, then reports.
+
+Exit codes: 0 up to date, updated, not installed or skipped; 2 the installer finished but the new version was not confirmed; 1 failed (no version found for that build, download or hash problem, installer error). The output starts lines with `NOTHING TO DO`, `UPDATE AVAILABLE`, `APPLIED`, `WARNING` or `FAILED` so they are easy to read in Action1's run history.
+
+### Try it first
+
+On one PC, in an elevated PowerShell:
+
+    powershell -ExecutionPolicy Bypass -File tools\update-client.ps1 -CheckOnly
+
+It prints the installed and newest versions and changes nothing. Then run it without `-CheckOnly`. When the PC is already on the newest version it exits 0 with `NOTHING TO DO`. The update path has to be tested on a PC that is behind: install an older HopToDesk release on a test PC, run the script, and check the version afterwards.
+
+### Run it on a schedule
+
+Add the script to the Action1 script library and run it from a recurring automation, for example weekly outside working hours, because the installer restarts the HopToDesk service and ends a remote session that is open at that moment. Windows 7 and later are supported. The separate Windows XP and Vista build, and copies installed from the Microsoft Store or an MSIX package, are not handled.
+
+### What to know
+
+- The version and hashes come from the same server as the installers. The hash check catches a damaged or wrong download, not a compromised server. The website lists the same SHA-256 values if you want to compare them.
+- The format of `latest.json` was taken from a public package manifest, not from HopToDesk documentation. If HopToDesk changes it, the script stops with `FAILED: latest.json has no version and sha256` instead of guessing.
+- A client that was made with Client Builder (a custom build) is a different app. The script updates the standard `HopToDesk` service only.
