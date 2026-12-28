@@ -38,7 +38,7 @@ The server reads real environment variables and does not load `.env` by itself, 
 
 ## Configuration
 
-Two places hold settings.
+Two places hold settings. Every variable and `security.json` key, with its default, allowed range and what it does, is explained in `docs/SETTINGS.md`.
 
 ### Environment variables
 
@@ -63,17 +63,17 @@ Two places hold settings.
 | `UPDATE_CHECK` | on | Set to `off` to stop the check for a newer version on GitHub. |
 | `ALLOW_PERMANENT_SKIP_CODES` | off | Set to `true` to allow invite codes that skip quarantine to have no expiry time and no device limit. For closed networks only. |
 
-`.env.example` lists these with comments.
+`.env.example` lists these with comments. Variables for the proxy and Cloudflare Access sign-in modes are in `docs/SETTINGS.md`.
 
 ### `security.json`
 
 Copy `security.example.json` to `security.json` and edit it. The file is ignored by git, is never writable through the dashboard, and is re-read while the server runs. Sections:
 
 - `lockout`, `limits`, `session`: sign-in lockout, rate limits and session lengths.
-- `branding`: product name, tagline, contact addresses and legal text shown on the sign-in page.
+- `branding`: product name, tagline, contact addresses and legal text shown on the sign-in page, with the length limits and logo options in `docs/SETTINGS.md`.
 - `webauthn`: passkey settings. Leave `rp_id` empty for local testing, and set it to the dashboard hostname for a real deployment. `require_device_bound` limits sign-in to hardware security keys.
 - `audit` and `logging`: retention, storage limits and log rotation. See `AUDIT-AND-LOGGING.md`.
-- `trusted_ips`: addresses exempt from the per-address rate limit.
+- `trusted_ips`: addresses exempt from the per-address rate limit and from the account lockout. It is not an allowlist. Leave it empty unless you need it, see `docs/SETTINGS.md`.
 
 Do not commit `security.json`, `.env`, the database, or anything under `logs/` or `audit-archive/`.
 
@@ -84,7 +84,7 @@ Add these entries to the client `api.json`, alongside `rendezvous` and `turnserv
     dashboardapi: host = <your dashboard hostname>, port = 443
     dashboardws:  host = <your dashboard hostname>, port = 443
 
-Then enter an invite code in the client under Settings > Dashboard. Create invite codes on the New devices page (Invite codes tab), see `ENROLLMENT.md`. To set up many devices, see `ROLLOUT.md`.
+Then enter an invite code in the client under Settings > Dashboard. Create invite codes on the New devices page (Invite codes tab), see `ENROLLMENT.md`. To set up many devices, see `ROLLOUT.md`, or `ACTION1.md` for an example Action1 script.
 
 ## New devices and invite codes
 
