@@ -323,6 +323,7 @@ require('./tickets')(ctx);
 require('./admins')(ctx);
 auditkeeper.guard();
 require('./localauth')(ctx);
+require('./stepup-extra')(ctx);
 
 db.prepare('UPDATE devices SET online = 0, in_session = 0').run();
 server.listen(PORT, BIND, () => console.log('htd-dashboard listening on ' + BIND + ':' + PORT + ' (admin auth: ' + auth.mode + ')'));

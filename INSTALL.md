@@ -144,7 +144,7 @@ The image uses Node 22, runs as a non-root user, and keeps the database in the `
 | `node localauth.js passkeys-clear <username> [host]` | Removes the account's passkeys, optionally only those for one hostname. Use it after the dashboard moves to a new hostname. |
 | `node localauth.js check-config` | Checks `security.json`. |
 
-Keep at least one global admin whose sign-in works. If every global admin is locked out, `unlock` or `reset` from the server console is the way back in.
+Keep at least one global admin whose sign-in works. If every global admin is locked out, `unlock` or `reset` from the server console is the way back in. A running server picks up `unlock` and `reset` within a couple of seconds, with no restart.
 
 ## New devices and invite codes
 
@@ -164,8 +164,40 @@ Back up three things: the database, `security.json`, and `SECRET_KEY`. Copy `aud
 
 ## Updating
 
-    git pull
-    npm install --omit=dev
-    # restart the service (or: docker compose up -d --build)
+### How you learn there is an update
 
-The sidebar shows the running version after the restart.
+The sidebar (bottom left) shows the running version, for example `2026-12-28 #02`. The number is a date plus a revision. An unrestricted global admin also sees an Update available note under it, and a message once per browser session, when the `version.json` on GitHub is newer. The server looks about 5 seconds after it starts and then every 6 hours, so a new release can take up to 6 hours to be noticed. Restarting the service checks straight away. Set `UPDATE_CHECK=off` to stop the check, or `UPDATE_CHECK_URL` to look at your own copy.
+
+The dashboard never updates itself. You pull the new code and restart.
+
+### Linux (systemd, `/opt/dashboard`)
+
+1. Take a backup first. A virtual machine snapshot is the simplest. Otherwise copy the database with SQLite's backup command (`sudo apt install sqlite3`):
+
+       sudo sqlite3 /var/lib/dashboard/dashboard.db ".backup '/root/dashboard-$(date +%F).db'"
+
+   The server creates or alters database tables when it starts, and an older version may not read a database that a newer one has changed. The backup is your way back.
+2. Pull the new code and restart:
+
+       cd /opt/dashboard
+       sudo git pull --ff-only
+       sudo npm install --omit=dev
+       sudo systemctl restart dashboard
+
+   `/etc/dashboard.env`, `security.json`, the database, `logs` and `audit-archive` are not in git, so the pull does not touch them. If `git pull` refuses because tracked files were edited, put those edits aside (`sudo git stash`) rather than forcing it.
+3. Check the start-up lines:
+
+       sudo journalctl -u dashboard -n 40 --no-pager
+
+   Look for `dashboard version <new number>`, `local sign-in is on`, and the `[config]` lines. A line starting `[update] a newer dashboard version is available` means the version is still behind GitHub.
+4. Reload the admin pages with Ctrl+F5 so the browser fetches the new scripts. The sidebar shows the new version.
+
+Devices reconnect by themselves within seconds, and signed-in admins stay signed in, because sessions are kept in the database.
+
+To go back, find the earlier commit with `sudo git log --oneline -5`, run `sudo git checkout <commit>` and restart. If the update changed the database, restore the backup too. To update again later, run `sudo git checkout main` first.
+
+### Windows and Docker
+
+Windows: stop the service (`nssm stop DeviceDashboard`), run `git pull --ff-only` and `npm install --omit=dev` in the folder, then `nssm start DeviceDashboard`.
+
+Docker: run `git pull --ff-only`, then `docker compose up -d --build`. Settings and data live in the `dashboard-data` volume and are kept.
