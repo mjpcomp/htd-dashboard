@@ -14,6 +14,9 @@
   entries). Pin $ExpectedBlobSha to the git blob SHA of the reviewed tools/install-client.ps1; the
   script refuses to run a file that does not match.
 
+  The 32-bit and 64-bit HopToDesk installers use different install folders (Program Files (x86) or
+  Program Files), so the already-installed check looks in all of them.
+
   Exit codes: 0 enrolled (or already installed), 2 installed but enrollment not confirmed, 1 failed.
   Use a skip-quarantine invite code with an expiry and a device limit.
 #>
@@ -21,14 +24,15 @@ Write-Output "START on $env:COMPUTERNAME"
 $InviteCode = ([string]$InviteCode).Trim().Trim([char]39, [char]34).Trim()
 $DashboardHost = 'dashboard.example.com'                              # EDIT ME
 $ExpectedBlobSha = 'd94bd6f7a227a1e65acb6ad00e8ccb5de9457cfd'          # git blob SHA of the reviewed install-client.ps1
-$pf86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
-$app  = Join-Path $pf86 'HopToDesk\HopToDesk.exe'
+$app = @('ProgramW6432','ProgramFiles','ProgramFiles(x86)') |
+    ForEach-Object { [Environment]::GetEnvironmentVariable($_) } | Where-Object { $_ } | Select-Object -Unique |
+    ForEach-Object { Join-Path $_ 'HopToDesk\HopToDesk.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
 $work = Join-Path $env:windir ('Temp\htd-setup-' + [guid]::NewGuid().ToString('N'))
 
 try {
     if (-not $InviteCode -or $InviteCode -eq 'REPLACE-ME') { Write-Output 'FAILED: no invite code supplied'; exit 1 }
     if ($DashboardHost -eq 'dashboard.example.com') { Write-Output 'FAILED: set DashboardHost in the script first'; exit 1 }
-    if (Test-Path $app) { Write-Output "NOTHING TO DO: HopToDesk already installed on $env:COMPUTERNAME"; exit 0 }
+    if ($app) { Write-Output "NOTHING TO DO: HopToDesk already installed on $env:COMPUTERNAME (found at $app)"; exit 0 }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     New-Item -ItemType Directory -Force $work | Out-Null
