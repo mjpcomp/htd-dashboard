@@ -41,9 +41,11 @@ The environment variables `SESSION_IDLE_MINUTES` and `SESSION_MAX_HOURS` set the
 | `origins` | empty | Allowed origins. They must be `https://`, except `localhost`. When empty, `https://` plus `rp_id` is used. |
 | `require_device_bound` | false | When true, only keys that cannot sync (hardware security keys) can be registered. Synced passkeys are refused. |
 | `allow_totp_fallback` | true | When false, an account that has a passkey for the address can no longer use an authenticator code as the second step, and its last passkey cannot be removed. |
-| `allow_localhost` | true | Lets passkeys work when the browser address is `localhost`, for testing. Set it to false on a production server. |
+| `allow_localhost` | false | Off by default, so a production server only accepts passkeys for its real hostname. When true, passkeys also work when the browser address is `localhost`, which only happens when browsing from the server itself. Turn it on for testing, or to try passkeys before the hostname exists, and turn it off again afterwards. Authenticator-app sign-in does not need it. |
 
 Passkeys need a hostname. They do not work on a bare IP address.
+
+Up to and including the 2026-12-28 #02 release, `allow_localhost` defaulted to `true`, and `security.example.json` set it to `true`. From #03 the default is `false`. A `security.json` that sets the value explicitly keeps it. One that copied the old example still says `true`, so look for that line and set it to `false` on a production server.
 
 ### trusted_ips
 
