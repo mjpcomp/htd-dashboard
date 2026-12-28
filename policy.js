@@ -119,6 +119,38 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
     .run(key, JSON.stringify(val));
   const getGlobal = () => Object.assign({ policy: {}, allow_group_override: true, locked_keys: [] }, getJson('global_policy', {}));
 
+  // The keys the global policy locks: the ones it lists, and every key it sets when group override is off.
+  const lockedSet = () => {
+    const g = getGlobal();
+    const s = new Set(g.locked_keys || []);
+    if (g.allow_group_override === false) for (const k of Object.keys(g.policy)) s.add(k);
+    return s;
+  };
+  // A locked key may stay as it already is, but it cannot be added or changed in a group or device policy.
+  const lockedChanges = (next, prev) => {
+    const locked = lockedSet();
+    return Object.keys(next).filter((k) => locked.has(k) && JSON.stringify(next[k]) !== JSON.stringify(prev[k]));
+  };
+  const lockedError = (keys) => ({
+    success: false, code: 'locked', locked_keys: keys,
+    error: 'locked by the global policy, so it cannot be changed here: ' + keys.join(', ')
+  });
+  // Group and device values that a lock makes ineffective. They stay stored and apply again if the lock is removed.
+  function shadowed() {
+    const locked = lockedSet();
+    const out = { groups: [], devices: [] };
+    if (!locked.size) return out;
+    for (const r of db.prepare('SELECT id, name, policy FROM policy_groups').all()) {
+      const keys = Object.keys(parse(r.policy) || {}).filter((k) => locked.has(k));
+      if (keys.length) out.groups.push({ id: r.id, name: r.name, keys });
+    }
+    for (const r of db.prepare('SELECT device_id, policy FROM device_policy').all()) {
+      const keys = Object.keys(parse(r.policy) || {}).filter((k) => locked.has(k));
+      if (keys.length) out.devices.push({ device_id: r.device_id, keys });
+    }
+    return out;
+  }
+
   // Several groups: the stricter setting wins. A deny or force switch is on if any group turns it on.
   // Numbers: the longest approval countdown and retention, the shortest non-zero session timeout.
   function mergeGroups(list) {
@@ -156,8 +188,7 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
 
   function effective(id) {
     const { global: g, group, device } = layers(id);
-    const locked = new Set(g.locked_keys || []);
-    if (g.allow_group_override === false) for (const k of Object.keys(g.policy)) locked.add(k);
+    const locked = lockedSet();
     const out = Object.assign({}, g.policy);
     for (const layer of [group, device]) {
       for (const [k, v] of Object.entries(layer)) if (!locked.has(k)) out[k] = v;
@@ -190,7 +221,7 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
     };
     setJson('global_policy', next);
     audit(i._user, '', 'set_global_policy', JSON.stringify(next), 'ok');
-    return { success: true, global: next, applied: applyMany(allIds()) };
+    return { success: true, global: next, applied: applyMany(allIds()), ignored: shadowed() };
   };
 
   adminActions.listGroups = () => {
@@ -208,9 +239,15 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
     const { policy, errors } = normalize(raw);
     if (errors.length) return { success: false, error: errors.join('; ') };
     let id = i.id === undefined || i.id === null || i.id === '' ? null : Number(i.id);
+    const before = id ? db.prepare('SELECT policy FROM policy_groups WHERE id = ?').get(id) : null;
+    const bad = lockedChanges(policy, before ? (parse(before.policy) || {}) : {});
+    if (bad.length) {
+      audit(i._user, '', 'save_group', name + ' refused, locked by the global policy: ' + bad.join(', '), 'denied');
+      return lockedError(bad);
+    }
     try {
       if (id) {
-        if (!db.prepare('SELECT 1 AS x FROM policy_groups WHERE id = ?').get(id)) return { success: false, code: 'not_found' };
+        if (!before) return { success: false, code: 'not_found' };
         db.prepare('UPDATE policy_groups SET name = ?, policy = ? WHERE id = ?').run(name, JSON.stringify(policy), id);
       } else {
         id = Number(db.prepare('INSERT INTO policy_groups (name, policy) VALUES (?,?)').run(name, JSON.stringify(policy)).lastInsertRowid);
@@ -300,6 +337,12 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
     if (!raw) return { success: false, error: 'policy object required' };
     const { policy, errors } = normalize(raw);
     if (errors.length) return { success: false, error: errors.join('; ') };
+    const before = db.prepare('SELECT policy FROM device_policy WHERE device_id = ?').get(id);
+    const bad = lockedChanges(policy, before ? (parse(before.policy) || {}) : {});
+    if (bad.length) {
+      audit(i._user, id, 'set_device_policy', 'refused, locked by the global policy: ' + bad.join(', '), 'denied');
+      return lockedError(bad);
+    }
     if (Object.keys(policy).length === 0) db.prepare('DELETE FROM device_policy WHERE device_id = ?').run(id);
     else db.prepare('INSERT INTO device_policy (device_id, policy) VALUES (?,?) ON CONFLICT(device_id) DO UPDATE SET policy = excluded.policy').run(id, JSON.stringify(policy));
     audit(i._user, id, 'set_device_policy', JSON.stringify(policy), 'ok');
@@ -309,7 +352,7 @@ module.exports = function install({ db, nsp, adminActions, parse, now }) {
   adminActions.getEffectivePolicy = (i) => {
     const id = String(i.device_id || '');
     if (!deviceExists(id)) return { success: false, code: 'not_found' };
-    return Object.assign({ success: true, effective: effective(id) }, layers(id));
+    return Object.assign({ success: true, effective: effective(id), locked: [...lockedSet()] }, layers(id));
   };
 
   const baseGetDevices = adminActions.getDevices;

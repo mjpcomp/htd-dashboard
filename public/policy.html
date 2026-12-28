@@ -26,17 +26,29 @@ function control(item, value) {
   return { node: s, get: () => (s.value === '' ? undefined : s.value === 'true') };
 }
 
-function editor(schema, policy, locked, withLock) {
+// fixed: keys the global policy locks. In a group editor they cannot be changed.
+function editor(schema, policy, locked, withLock, fixed) {
+  const fixedSet = fixed || new Set();
   const table = el('table');
   const head = el('tr', {}, el('th', { textContent: 'Setting' }), el('th', { textContent: 'Value' }));
   if (withLock) head.append(el('th', { textContent: 'Locked' }));
+  else if (fixedSet.size) head.append(el('th', { textContent: 'Note' }));
   table.append(head);
   const rows = [];
   for (const item of schema) {
     const c = control(item, policy[item.key]);
     const lock = withLock ? el('input', { type: 'checkbox', checked: locked.includes(item.key) }) : null;
     const tr = el('tr', {}, el('td', { textContent: item.label }), el('td', {}, c.node));
-    if (withLock) tr.append(el('td', {}, lock));
+    if (withLock) {
+      tr.append(el('td', {}, lock));
+    } else if (fixedSet.size) {
+      const isFixed = fixedSet.has(item.key);
+      if (isFixed) {
+        c.node.disabled = true;
+        c.node.title = 'Locked by the global policy';
+      }
+      tr.append(el('td', { textContent: isFixed ? 'Locked by the global policy' : '' }));
+    }
     table.append(tr);
     rows.push({ item, c, lock });
   }
@@ -68,18 +80,30 @@ async function load() {
     const groups = gr.groups || [];
     box.replaceChildren();
 
+    const lockedByGlobal = new Set(g.locked_keys || []);
+    if (g.allow_group_override === false) for (const k of Object.keys(g.policy || {})) lockedByGlobal.add(k);
+
     const gEd = editor(schema, g.policy, g.locked_keys, true);
     const allow = el('input', { type: 'checkbox', checked: g.allow_group_override !== false });
     box.append(el('div', { className: 'card' },
       el('h2', { textContent: 'Global default policy' }),
-      el('div', { className: 'note', textContent: 'Applies to every device. Locked settings cannot be overridden by groups or devices. Inherit means the setting is left to the client.' }),
+      el('div', { className: 'note', textContent: 'Applies to every device. Locked settings cannot be overridden or changed by groups or devices. Inherit means the setting is left to the client.' }),
       el('div', { className: 'field' }, el('label', {}, allow, ' Allow groups and devices to override global settings')),
       gEd.node,
       el('button', { textContent: 'Save global policy', onclick: async () => {
         const v = gEd.read();
         const r = await api('setGlobalPolicy', { policy: v.policy, locked_keys: v.locked, allow_group_override: allow.checked });
-        if (r.success) msg('Saved. Applied to ' + r.applied + ' online devices.');
-        else msg('Failed: ' + (r.error || r.code), true);
+        if (r.success) {
+          const ig = r.ignored || { groups: [], devices: [] };
+          let t = 'Saved. Applied to ' + r.applied + ' online devices.';
+          if (ig.groups.length || ig.devices.length) {
+            t += ' Locked settings now ignore values saved in ' + ig.groups.length + ' group(s) and ' + ig.devices.length + ' device override(s).';
+          }
+          load();
+          msg(t);
+        } else {
+          msg('Failed: ' + (r.error || r.code), true);
+        }
       } })
     ));
 
@@ -92,7 +116,7 @@ async function load() {
       holder.replaceChildren();
       const cur = groups.find((x) => String(x.id) === pick.value);
       const name = el('input', { placeholder: 'Group name', value: cur ? cur.name : '', size: 30 });
-      const ed = editor(schema, cur ? cur.policy : {}, [], false);
+      const ed = editor(schema, cur ? cur.policy : {}, [], false, lockedByGlobal);
       holder.append(el('div', { className: 'field' }, name), ed.node, el('button', { textContent: 'Save group', onclick: async () => {
         const r = await api('saveGroup', { id: cur ? cur.id : undefined, name: name.value, policy: ed.read().policy });
         if (r.success) { msg('Group saved. Applied to ' + r.applied + ' online devices.'); load(); }

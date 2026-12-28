@@ -8,9 +8,26 @@ The effective policy of a device is built from three layers, lowest first:
 2. The policies of the groups the device belongs to (saveGroup, addDeviceToGroup, removeDeviceFromGroup, addDevicesToGroup, removeDevicesFromGroup). A device can belong to several groups.
 3. A per-device override (setPolicy with a device_id; an empty policy clears it).
 
-A later layer replaces a setting from an earlier one, unless the setting is locked by the global policy. The global policy locks settings in two ways: a list of locked keys (`locked_keys`), and the switch `allow_group_override=false`, which locks every setting the global policy itself defines. A setting that is not set in a layer is inherited.
+A later layer replaces a setting from an earlier one, unless the setting is locked by the global policy (see Locked settings). A setting that is not set in a layer is inherited.
 
 The server stores the computed policy on the device row and pushes it (settings:device_policy) to every socket of the device whenever the global policy, a group, a membership or an override changes, and again when the device registers. The client treats missing keys as released, so each push is the full desired state.
+
+## Locked settings
+
+The global policy decides what groups and devices may change. Each setting is in one of these states:
+
+- Inherit (no value): nothing is pushed for that setting, so the client keeps its own value. A group or a device can still set it, unless it is locked.
+- Set in the global policy: the value applies to every device, and groups and devices may override it only when `allow_group_override` is on.
+- Locked: the key is in `locked_keys`. The global value applies, or the client's own value if the global policy leaves it on Inherit. Groups and device overrides cannot change it.
+
+The switch `allow_group_override=false` ("Allow groups and devices to override global settings" on the Policy page) locks every setting the global policy itself sets. Settings the global policy leaves on Inherit stay open.
+
+A locked setting cannot be adjusted:
+
+- saveGroup and setPolicy refuse a locked key that is new or changed, with `code: locked` and an error that names the keys. The refusal is audited as denied. A value that was stored before the lock can stay as it is, or be removed.
+- The Policy page shows locked settings in the group editor as disabled, marked Locked by the global policy.
+- When a new lock makes saved group or device values ineffective, setGlobalPolicy lists them in `ignored`, and the Policy page reports the counts. The values stay stored and apply again if the lock is removed.
+- getEffectivePolicy returns the list of locked keys.
 
 ## Devices in several groups
 

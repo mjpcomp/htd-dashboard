@@ -14,6 +14,8 @@ Whatever protects the server (Cloudflare Access, a VPN, a reverse proxy login, a
 - cf-access: the server verifies the Cf-Access-Jwt-Assertion token against your team keys. Set CF_ACCESS_TEAM (the part before .cloudflareaccess.com) and CF_ACCESS_AUD (the application audience tag). AUTH_ALLOW_TOKEN=true additionally accepts the bearer token for scripts.
 - none: no admin authentication. Use only when the network already restricts access, for example a private VPN.
 
+Every variable and security.json key is explained in `docs/SETTINGS.md`.
+
 ## Cloudflare Tunnel plus Access
 
 1. Create a named tunnel and route your hostname to http://localhost:3000.
@@ -34,7 +36,7 @@ Data lives in the dashboard-data volume (SQLite at /data/dashboard.db). Back tha
 All calls are POST or GET to /admin/api?action=NAME with JSON bodies.
 
 - getDevices, getDeviceDetails (device_id), createInvite, setDeviceName, setPassword, wakeDevice, deleteDevice
-- setPolicy (device_id or all=true, policy object), setNetwork (dry run unless confirm=true)
+- setPolicy (device_id and a policy object, for one device), setGlobalPolicy (the global policy for every device), setNetwork (dry run unless confirm=true)
 - backstage: device_id, operation, optional limit, lines, days, sort_by, host, log, level, process_name, pid. Write operations (restart_hoptodesk, kill_process, flush_dns, reboot_device, shutdown_device, clear_temp_files, run_update_check, update_client, restart_service) need confirm=true.
 - runCommand: needs ENABLE_RUN_COMMAND=true and confirm=true.
 - mcp: tools/list and ping only, unless ENABLE_RAW_MCP=true.

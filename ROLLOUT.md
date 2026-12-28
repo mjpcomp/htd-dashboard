@@ -8,7 +8,7 @@ The client stays the official, unmodified build. Everything below is configurati
 
 - The **final hostname** of the dashboard, served over HTTPS with WebSockets. Every device keeps this name, so do not roll out against a temporary hostname such as a Cloudflare quick tunnel. Changing it later means touching every device again.
 - The official HopToDesk installer for Windows, from the HopToDesk website.
-- An **invite code** from the New devices page (Invite codes tab). For a rollout, make a code that skips quarantine, with a label, a destination group, an expiry time and a device limit. Without a limit and expiry the dashboard refuses to create it (see `ENROLLMENT.md`).
+- An **invite code** from the New devices page (Invite codes tab). For a rollout, make a code that skips quarantine, with a label, a destination group, an expiry time and a device limit. The dashboard refuses to create a skip-quarantine code that has neither an expiry time nor a device limit (see `ENROLLMENT.md`).
 - The values for the `turnservers` and `rendezvous` entries below. They are the same ones your working `api.json` already uses.
 
 ## Why two files need changing
@@ -55,6 +55,8 @@ The installer accepts these options on Windows ([HopToDesk command line options]
         -ApiTemplate C:\Deploy\api.json
 
 Put the installer and your filled-in `api.json` on a share or package that your tool can deliver, then run the script as administrator or SYSTEM. It does nothing on a PC where HopToDesk is already installed.
+
+To run it from Action1, see `ACTION1.md`. It covers the wrapper script `tools/action1-deploy.ps1`, the `InviteCode` parameter, and the script's pinned hash.
 
 ## Test on one machine first
 
