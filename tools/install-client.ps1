@@ -5,7 +5,8 @@
 .DESCRIPTION
   1. Writes api.json to C:\ProgramData\HopToDesk\config, from a template you have filled in.
   2. Seeds the three dashboard options in HopToDesk2.toml, so the first invite check does not go
-     to the HopToDesk dashboard.
+     to the HopToDesk dashboard. With -WakeOnLan it also seeds enable-wol = 'Y', which switches on
+     the Wake On LAN toggle of the client.
   3. Runs the official installer silently with your invite code and waits for enrollment.
 
   Run it as administrator, or as SYSTEM from a deployment tool. It works in Windows PowerShell 5.1
@@ -24,6 +25,11 @@
 .PARAMETER ApiTemplate
   The filled-in api.json template (see api.json.example). {{DASHBOARD_HOST}} is replaced by -DashboardHost.
 
+.PARAMETER WakeOnLan
+  Also switch on the client's Wake On LAN setting (off by default, so existing rollouts do not change). This
+  is the client's own toggle only: the network adapter, Windows Fast Startup and the BIOS still decide whether
+  a PC that is shut down wakes up.
+
 .EXAMPLE
   .\install-client.ps1 -DashboardHost dashboard.example.com -InviteCode ABCD1234 `
       -InstallerPath C:\Deploy\HopToDesk.exe -ApiTemplate C:\Deploy\api.json
@@ -37,7 +43,8 @@ param(
   [Parameter(Mandatory)][string]$DashboardHost,
   [Parameter(Mandatory)][string]$InviteCode,
   [Parameter(Mandatory)][string]$InstallerPath,
-  [Parameter(Mandatory)][string]$ApiTemplate
+  [Parameter(Mandatory)][string]$ApiTemplate,
+  [switch]$WakeOnLan
 )
 
 $ErrorActionPreference = 'Stop'
@@ -90,6 +97,7 @@ $options = @{
   'dashboard-ws-url'        = "wss://$DashboardHost/socket.io/"
   'dashboard-region-pinned' = 'Y'
 }
+if ($WakeOnLan) { $options['enable-wol'] = 'Y' }
 Set-TomlOptions (Join-Path $env:APPDATA 'HopToDesk\config\HopToDesk2.toml') $options
 Set-TomlOptions 'C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\HopToDesk\config\HopToDesk2.toml' $options
 

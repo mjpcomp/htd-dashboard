@@ -5,13 +5,13 @@
 ## Set up
 
 1. In the script, set `$DashboardHost` and fill in the `api.json` placeholders (`TURN-HOST`, `TURN-USER`, `TURN-PASSWORD`, `SIGNAL-HOST`) from a working `api.json`. The script stops if `$DashboardHost` is still the example value; the placeholders are caught by `install-client.ps1`.
-2. Add the script to the Action1 script library with one parameter: name `InviteCode`, type `String`, default `REPLACE-ME`. Action1 sets `$InviteCode` before the script runs.
+2. Add the script to the Action1 script library with one parameter: name `InviteCode`, type `String`, default `REPLACE-ME`. Action1 sets `$InviteCode` before the script runs. To let a run also turn on the client's Wake On LAN setting, add a second parameter: name `WakeOnLan`, type `String`, default `No`, and set it to `Yes` for that run (see Wake On LAN at install below).
 3. Create an invite code on the New devices page that skips quarantine, with a destination group, an expiry and a device limit.
 4. Run the script on one PC that does not have HopToDesk installed, giving it the invite code.
 
 ## Pinned hash
 
-`$ExpectedBlobSha` is the git blob SHA of the reviewed `tools/install-client.ps1`. If you change that file, get the new value (for example with `git hash-object tools/install-client.ps1`) and update the script. A mismatch makes the script refuse to run.
+`$ExpectedBlobSha` is the git blob SHA of the reviewed `tools/install-client.ps1`. If you change that file, get the new value (for example with `git hash-object tools/install-client.ps1`) and update the script. A mismatch makes the script refuse to run. Your own copy of the script in Action1 needs the same new value.
 
 ## Exit codes
 
@@ -65,3 +65,11 @@ Remote Terminal is off by default on the client, and a dashboard policy of Allow
 Exit codes: 0 already as wanted, changed or not installed; 2 the import ran but the new value was not confirmed; 1 failed. Output lines start with `NOTHING TO DO`, `CHANGE NEEDED`, `APPLIED`, `WARNING` or `FAILED`.
 
 The import itself was tested by hand on two PCs (one 32-bit and one 64-bit install), and Remote Terminal connected afterwards. The script is the same steps with the checks added, and was not run as written when it was published. Try `-CheckOnly` on one PC first, then run it without the switch. The import needs administrator rights, which Action1 runs as.
+
+## Wake On LAN at install
+
+The client has its own Wake On LAN toggle (Settings, then Remote Access). It is stored as `enable-wol = 'Y'` or `'N'` in `HopToDesk2.toml`, and a settings import cannot change it: the client skips it as "not allowed in a settings file". `tools/install-client.ps1 -WakeOnLan` writes `enable-wol = 'Y'` into the options of both config files (the user's and the service's) before the installer runs, the same way it writes the dashboard options. It is off by default, so existing rollouts do not change. `tools/action1-deploy.ps1` passes the switch on when the Action1 parameter `WakeOnLan` is `Yes`.
+
+On an installed PC, editing that one line by hand turned the toggle on in a test on one PC: stop the HopToDesk service and app, change `enable-wol = 'N'` to `'Y'` in the `HopToDesk2.toml` of the user and of LocalService, then start the service. Seeding the value before the first start has not been tested yet, so check the toggle on the first PC you install this way.
+
+This is the client's toggle only. A PC that is shut down also needs Wake on Magic Packet on its network adapter, Windows Fast Startup off and the BIOS option on.

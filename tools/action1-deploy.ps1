@@ -10,6 +10,13 @@
     Default: REPLACE-ME
   Action1 puts the value in a variable called $InviteCode before the script runs.
 
+  Optional second parameter, to also switch on the client's Wake On LAN toggle on the PCs this run installs:
+    Name:    WakeOnLan
+    Type:    String
+    Default: No
+  Set it to Yes for a run that should do this. If the parameter is missing, or is anything other than
+  Yes, nothing about Wake On LAN is changed.
+
   Before using it, edit the two values marked EDIT ME below (DashboardHost and the api.json relay
   entries). Pin $ExpectedBlobSha to the git blob SHA of the reviewed tools/install-client.ps1; the
   script refuses to run a file that does not match.
@@ -22,8 +29,9 @@
 #>
 Write-Output "START on $env:COMPUTERNAME"
 $InviteCode = ([string]$InviteCode).Trim().Trim([char]39, [char]34).Trim()
+$wol = (([string]$WakeOnLan).Trim().Trim([char]39, [char]34).Trim().ToLower()) -in @('yes', 'y', 'true', '1', 'on')
 $DashboardHost = 'dashboard.example.com'                              # EDIT ME
-$ExpectedBlobSha = 'eb71d340a8ce6f4741e3674c6813cd536cb3e53c'          # git blob SHA of the reviewed install-client.ps1
+$ExpectedBlobSha = '4e2ab4a5f70c6836fec33c6fb1ea02a30a21e772'          # git blob SHA of the reviewed install-client.ps1
 $app = @('ProgramW6432','ProgramFiles','ProgramFiles(x86)') |
     ForEach-Object { [Environment]::GetEnvironmentVariable($_) } | Where-Object { $_ } | Select-Object -Unique |
     ForEach-Object { Join-Path $_ 'HopToDesk\HopToDesk.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -69,9 +77,11 @@ try {
 '@
     [IO.File]::WriteAllText($apiJson, $json, (New-Object Text.UTF8Encoding $false))
 
+    $extra = @()
+    if ($wol) { $extra += '-WakeOnLan'; Write-Output 'Wake On LAN: will be switched on in the client' }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script `
         -DashboardHost $DashboardHost -InviteCode $InviteCode `
-        -InstallerPath $installer -ApiTemplate $apiJson 2>&1 | ForEach-Object { Write-Output "$_" }
+        -InstallerPath $installer -ApiTemplate $apiJson @extra 2>&1 | ForEach-Object { Write-Output "$_" }
     $code = $LASTEXITCODE
 
     switch ($code) {
