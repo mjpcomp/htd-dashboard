@@ -73,3 +73,14 @@ The client has its own Wake On LAN toggle (Settings, then Remote Access). It is 
 On an installed PC, editing that one line by hand turned the toggle on in a test on one PC: stop the HopToDesk service and app, change `enable-wol = 'N'` to `'Y'` in the `HopToDesk2.toml` of the user and of LocalService, then start the service. Seeding the value before the first start has not been tested yet, so check the toggle on the first PC you install this way.
 
 This is the client's toggle only. A PC that is shut down also needs Wake on Magic Packet on its network adapter, Windows Fast Startup off and the BIOS option on.
+
+## Wake On LAN on installed PCs
+
+For PCs that already have HopToDesk, two scripts check, turn on or turn off the same setting. They hold the same logic and differ only in how they take the mode.
+
+- `tools/action1-set-wol.ps1` is for the Action1 script library. Create a String parameter `Mode` with the default `Check`. Action1 sets `$Mode` before the script runs, so the file has no `param()` block.
+- `tools/set-wol.ps1` is for anyone not using Action1. Run it from an elevated PowerShell with `-Mode Check`, `-Mode On` or `-Mode Off`. Without `-Mode` it only checks.
+
+Both edit the config of the HopToDesk service (and the SYSTEM profile's file if it exists), because the app follows that file. A `Check` run changes nothing. `On` and `Off` stop the service, back up each file as `.bak`, change only the `enable-wol` line, start the service and read the value back, which ends a remote session that is open at that moment. Exit codes: 0 done or nothing to do, 2 the value was changed back after the restart, 1 failed. Output lines start with `NOTHING TO DO`, `CHANGE NEEDED`, `APPLIED`, `WARNING` or `FAILED`.
+
+The Action1 script was written and run successfully on PCs that already had HopToDesk. `tools/set-wol.ps1` is the same code with a `param()` block and an administrator check, and was not run as published. Run it with `-Mode Check` on one PC first.
