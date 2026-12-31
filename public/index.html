@@ -434,9 +434,10 @@ function flat(o, prefix, out, depth, showNull) {
 }
 function kvTable(rows) {
   const t = el('table', { className: 'kv' });
-  for (const [k, v] of rows) {
+  for (const [k, v, flag] of rows) {
     if (v == null || v === '') continue;
-    t.append(el('tr', {}, el('td', { textContent: k }), el('td', { textContent: String(v).slice(0, 600) })));
+    const old = flag === 'old';
+    t.append(el('tr', old ? { className: 'old', title: 'Last known value: the device is not reporting current hardware details' } : {}, el('td', { textContent: k }), el('td', { textContent: String(v).slice(0, 600) })));
   }
   return t;
 }
@@ -484,6 +485,10 @@ function infoRows(d, sessionCount) {
   add('Uptime', hb.uptime_secs != null ? fmtDur(hb.uptime_secs) : '');
   add('Last boot', hb.boot_time ? UI.when(Number(hb.boot_time) * 1000) : '');
   add('Wake-on-LAN', hb.wol_enabled == null ? '' : (hb.wol_enabled ? 'Enabled' : 'Disabled'));
+  if (sys.hardware_old_since) {
+    const hwLabels = ['Hardware details', 'Computer', 'Serial number', 'Processor', 'Graphics', 'Motherboard', 'Memory modules', 'Drives'];
+    for (const r of rows) if (hwLabels.includes(r[0])) r[2] = 'old';
+  }
   return rows;
 }
 
