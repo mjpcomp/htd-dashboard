@@ -117,3 +117,11 @@ th.bssort:hover{color:var(--ink)}
 .hb .hbar>i{display:block;width:100%;border-radius:99px;background:var(--ok)}
 .hb .hbar>i.warm{background:var(--warn)}
 .hb .hbar>i.hot{background:var(--bad)}
+.menu{display:inline-block;position:relative;vertical-align:middle}
+.menu>summary{list-style:none;cursor:pointer;display:inline-block;padding:3px 10px;font-size:13px;border:1px solid var(--line);border-radius:10px;background:var(--alt);color:var(--ink);user-select:none}
+.menu>summary::-webkit-details-marker{display:none}
+.menu>summary:hover{filter:brightness(.94)}
+.menubox{position:absolute;z-index:30;right:0;top:calc(100% + 4px);min-width:140px;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px rgba(16,24,40,.15)}
+.menubox button{display:block;width:100%;margin:0 0 4px;text-align:left}
+.menubox button:last-child{margin-bottom:0}
+.tools #q{flex:1 1 280px;min-width:240px;max-width:420px}

@@ -23,7 +23,7 @@
 <button id='invite'>New invite code</button>
 </div>
 <table>
-<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th class='sortable' data-sort='health'>Health</th><th class='sortable' data-sort='group'>Group</th><th class='sortable' data-sort='password'>Password</th><th>Actions</th></tr></thead>
+<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th class='sortable' data-sort='health'>Health</th><th class='sortable' data-sort='group'>Group</th><th>Password</th><th>Actions</th></tr></thead>
 <tbody id='rows'></tbody>
 </table>
 </div>
@@ -39,8 +39,7 @@ const SORTS = {
   name: (d) => String(d.name || d.computer_name || d.device_id).toLowerCase(),
   health: (d) => { const h = d.heartbeat; return h && h.cpu_pct != null ? Math.max(Number(h.cpu_pct) || 0, Number(h.mem_pct) || 0, Number(h.disk_pct) || 0) : -1; },
   user: (d) => userOf(d).toLowerCase(),
-  group: (d) => String(d.group_name || '').toLowerCase(),
-  password: (d) => (d.password_status === 'ok' ? 2 : (d.password_status ? 1 : 0))
+  group: (d) => String(d.group_name || '').toLowerCase()
 };
 let sort = { key: 'name', dir: 'asc' };
 try { Object.assign(sort, JSON.parse(localStorage.getItem(SORT_KEY) || '{}')); } catch (e) { sort = { key: 'name', dir: 'asc' }; }
@@ -161,10 +160,10 @@ async function checkPassword(id) {
   else msg('The device did not accept the password. It may only allow one-time passwords: switch it to a permanent password in the app.', true);
 }
 
-function passwordCell(dev) {
+function passwordParts(dev) {
   const id = dev.device_id;
   const st = dev.password_status;
-  const td = el('td');
+  const td = el('div');
   td.append(el('span', { className: 'pill ' + (st === 'ok' ? 'ok' : (st ? 'warn' : '')), textContent: st ? (st === 'ok' ? 'Stored' : 'Stored (' + st + ')') : 'Not stored' }), ' ');
   if (st && UI.allowed('passwords.reveal')) {
     td.append(el('button', { textContent: 'View', className: 'small alt', onclick: async () => {
@@ -198,6 +197,26 @@ function passwordCell(dev) {
       load(true);
     } })
   );
+  return td;
+}
+
+function menuOf(buttons, label) {
+  const box = el('div', { className: 'menubox' });
+  for (const b of buttons) box.append(b);
+  const d = el('details', { className: 'menu' }, el('summary', { textContent: label || '⋯', title: 'More' }), box);
+  box.onclick = () => { d.open = false; };
+  return d;
+}
+document.addEventListener('click', (ev) => {
+  for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(ev.target)) d.open = false;
+});
+
+function passwordCell(dev) {
+  const parts = passwordParts(dev);
+  const td = el('td');
+  td.append(parts.firstElementChild);
+  const buttons = [...parts.querySelectorAll('button')];
+  if (buttons.length) td.append(' ', menuOf(buttons));
   return td;
 }
 
@@ -984,7 +1003,10 @@ function deviceRow(dev, body, shown) {
   const act = el('td');
   if (SAFE_ID.test(String(id))) {
     if (UI.allowed('remote.connect')) act.append(launcher('Connect', 'connect', id, ''));
-    if (UI.allowed('remote.files')) act.append(launcher('Files', 'filetransfer', id, 'alt'));
+    if (UI.allowed('remote.files')) {
+      const more = launcher('Files', 'filetransfer', id, 'alt');
+      act.append(menuOf(more.tagName === 'BUTTON' ? [more] : [...more.querySelectorAll('button')]));
+    }
   }
   body.append(el('tr', {}, selectCell(dev), st, name, userCell(dev), healthCell(dev), groupCell(dev), passwordCell(dev), act));
   if (open && details.has(id) && !shown.has(id)) {
@@ -1048,7 +1070,7 @@ function render() {
 }
 
 async function load(force) {
-  if (!force && document.activeElement && document.activeElement.tagName === 'SELECT') return;
+  if (!force && ((document.activeElement && document.activeElement.tagName === 'SELECT') || document.querySelector('details.menu[open]'))) return;
   try {
     const canGroups = UI.allowed('policy.view');
     const [d, g] = await Promise.all([api('getDevices', { per_page: 500 }), canGroups ? api('listGroups') : Promise.resolve({ success: true, groups: [] })]);
