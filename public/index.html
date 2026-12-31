@@ -472,6 +472,7 @@ function infoRows(d, sessionCount) {
   add('Remote sessions', sessionCount == null ? '' : String(sessionCount));
   add('OS version', sys.os_version || d.os);
   add('Logged-in user', sys.user);
+  add('Hardware details', sys.hardware_old_since ? 'Showing last known values; the device stopped reporting them ' + UI.ago(sys.hardware_old_since) : '');
   add('Computer', [hw.maker, hw.model].filter(Boolean).join(' '));
   add('Serial number', hw.serial);
   add('Processor', hw.cpu ? hw.cpu + (hw.cores ? ' (' + hw.cores + ' cores' + (hw.threads ? ', ' + hw.threads + ' threads' : '') + ')' : '') : '');

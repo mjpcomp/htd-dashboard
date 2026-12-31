@@ -244,6 +244,19 @@ app.all('/admin/api', async (req, res) => {
 
 app.use('/admin', express.static(path.join(__dirname, 'public')));
 
+// Keep the last known hardware details when a report arrives without them, and remember since when they are old.
+function mergeSystem(oldText, incoming) {
+  const sys = Object.assign({}, incoming);
+  if (sys.hardware && Object.keys(sys.hardware).length) { delete sys.hardware_old_since; return sys; }
+  let old = null;
+  try { old = oldText ? JSON.parse(oldText) : null; } catch (e) { old = null; }
+  if (old && old.hardware && Object.keys(old.hardware).length) {
+    sys.hardware = old.hardware;
+    sys.hardware_old_since = old.hardware_old_since || Date.now();
+  }
+  return sys;
+}
+
 nsp.on('connection', (socket) => {
   const accountId = String(socket.handshake.query.dashboard_user_id || '');
   let deviceId = null;
@@ -269,7 +282,7 @@ nsp.on('connection', (socket) => {
     sockets.set(deviceId, socket);
     db.prepare(`UPDATE devices SET online = 1, last_seen = ?, computer_name = ?, os = ?, mac = ?, local_ip = ?, system = ?
       WHERE device_id = ?`).run(now(), d.computer_name || row.computer_name, d.os || row.os, d.mac_address || row.mac,
-      d.local_ip || row.local_ip, d.system ? JSON.stringify(d.system) : row.system, deviceId);
+      d.local_ip || row.local_ip, d.system ? JSON.stringify(mergeSystem(row.system, d.system)) : row.system, deviceId);
     const reply = {
       dashboard_user_id: row.account_id, device_id: deviceId, device_key: row.device_key,
       device_name: row.name || d.requested_name || d.computer_name || deviceId
@@ -284,7 +297,10 @@ nsp.on('connection', (socket) => {
     d = d || {};
     touch(() => {
       db.prepare('UPDATE devices SET heartbeat = ?, in_session = ? WHERE device_id = ?').run(JSON.stringify(d), d.in_session ? 1 : 0, deviceId);
-      if (d.system) db.prepare('UPDATE devices SET system = ? WHERE device_id = ?').run(JSON.stringify(d.system), deviceId);
+      if (d.system) {
+        const cur = db.prepare('SELECT system FROM devices WHERE device_id = ?').get(deviceId);
+        db.prepare('UPDATE devices SET system = ? WHERE device_id = ?').run(JSON.stringify(mergeSystem(cur && cur.system, d.system)), deviceId);
+      }
     });
     socket.emit('heartbeat_ack', {});
   });
