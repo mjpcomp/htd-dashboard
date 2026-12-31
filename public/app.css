@@ -136,3 +136,7 @@ th.bssort:hover{color:var(--ink)}
 .kv tr.old td{color:#92400e;background:#fffbeb}
 .kv tr.old td:first-child{box-shadow:inset 3px 0 0 #f59e0b}
 .kv tr.old td:first-child::before{content:'\25F7\00a0';color:#d97706}
+.gh .chev{display:inline-block;margin-right:6px;color:#0e8fa8;transition:transform .15s}
+.gh .chev.open{transform:rotate(90deg)}
+.gh .selcount{background:#e0f2fe;color:#0369a1;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:8px}
+.gh .selcount:empty{display:none}

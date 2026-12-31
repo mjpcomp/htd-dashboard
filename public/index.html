@@ -1118,14 +1118,16 @@ function deviceRow(dev, body, shown) {
 
 function sectionHead(s, isOpen) {
   const online = s.items.filter((d) => d.online).length;
+  const here = s.items.filter((d) => selected.has(d.device_id)).length;
   const toggleSection = () => {
     if (collapsed.has(s.key)) collapsed.delete(s.key); else collapsed.add(s.key);
     try { localStorage.setItem('dev_collapsed', JSON.stringify([...collapsed])); } catch (e) { /* storage full */ }
     render();
   };
   const row = el('div', { className: 'gh' },
-    el('span', { className: 'link', textContent: (isOpen ? '▾ ' : '▸ ') + s.title, onclick: toggleSection }),
+    el('span', { className: 'link', title: isOpen ? 'Collapse this group' : 'Expand this group', onclick: toggleSection }, el('span', { className: 'chev' + (isOpen ? ' open' : ''), textContent: '▸' }), el('span', { textContent: s.title })),
     el('span', { className: 'note', textContent: s.items.length + ' device' + (s.items.length === 1 ? '' : 's') + ', ' + online + ' online' }),
+    el('span', { className: 'selcount', textContent: here ? here + ' selected' : '' }),
     el('span', { className: 'grow' }));
   if (s.group && UI.allowed('policy.assign')) {
     const act = async (action, verb) => {
