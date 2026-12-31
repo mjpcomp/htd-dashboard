@@ -24,7 +24,7 @@
 <button id='invite'>New invite code</button>
 </div>
 <table>
-<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th>OS</th><th>Local IP</th><th>Model</th><th>Serial</th><th class='sortable' data-sort='health' title='Sorts by the highest of CPU, memory and disk for each device. Devices with no reading come last; offline devices use their last reported values.'>Health</th><th>Uptime</th><th>Client</th><th>Wake-on-LAN</th><th class='sortable' data-sort='group'>Group</th><th>Password</th><th>Actions</th></tr></thead>
+<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th class='sortable' data-sort='os'>OS</th><th class='sortable' data-sort='ip'>Local IP</th><th class='sortable' data-sort='model'>Model</th><th class='sortable' data-sort='serial'>Serial</th><th class='sortable' data-sort='health' title='Sorts by the highest of CPU, memory and disk for each device. Devices with no reading come last; offline devices use their last reported values.'>Health</th><th class='sortable' data-sort='uptime'>Uptime</th><th class='sortable' data-sort='version'>Client</th><th class='sortable' data-sort='wol'>Wake-on-LAN</th><th class='sortable' data-sort='group'>Group</th><th>Password</th><th>Actions</th></tr></thead>
 <tbody id='rows'></tbody>
 </table>
 </div>
@@ -40,6 +40,13 @@ const SORTS = {
   name: (d) => String(d.name || d.computer_name || d.device_id).toLowerCase(),
   health: (d) => { const h = d.heartbeat; return h && h.cpu_pct != null ? Math.max(Number(h.cpu_pct) || 0, Number(h.mem_pct) || 0, Number(h.disk_pct) || 0) : -1; },
   user: (d) => userOf(d).toLowerCase(),
+  os: (d) => String((d.system && d.system.os_version) || d.os || '').toLowerCase(),
+  ip: (d) => (d.local_ip ? String(d.local_ip).split('.').reduce((a, p) => a * 256 + (Number(p) || 0), 0) : -1),
+  model: (d) => String(((d.system && d.system.hardware) ? [d.system.hardware.maker, d.system.hardware.model].filter(Boolean).join(' ') : '')).toLowerCase(),
+  serial: (d) => String((d.system && d.system.hardware && d.system.hardware.serial) || '').toLowerCase(),
+  uptime: (d) => (d.heartbeat && d.heartbeat.uptime_secs != null ? Number(d.heartbeat.uptime_secs) : -1),
+  version: (d) => String((d.heartbeat && d.heartbeat.version) || '').replace(/\d+/g, (n) => n.padStart(8, '0')),
+  wol: (d) => (d.heartbeat && d.heartbeat.wol_enabled != null ? (d.heartbeat.wol_enabled ? 2 : 1) : 0),
   group: (d) => String(d.group_name || '').toLowerCase()
 };
 let sort = { key: 'name', dir: 'asc' };
@@ -266,6 +273,10 @@ function columnPicker() {
   const boxes = [];
   const save = () => {
     try { localStorage.setItem('dev_cols_hidden', JSON.stringify([...hiddenCols])); } catch (e) { /* no storage */ }
+    if (hiddenCols.has(sort.key)) {
+      sort = { key: 'name', dir: 'asc' };
+      try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch (e) { /* no storage */ }
+    }
     applyCols();
     render();
   };
