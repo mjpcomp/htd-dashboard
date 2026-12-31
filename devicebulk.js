@@ -107,7 +107,7 @@ module.exports = function install({ db, sockets, adminActions, enrollment, now }
         if (!sockets.has(id)) return { id, status: 'offline' };
         const r = await baseBackstage({ device_id: id, operation: op, confirm: true, _user: i._user, _admin: i._admin });
         const bad = !r || !r.success || (r.exit_code != null && Number(r.exit_code) !== 0);
-        return { id, status: bad ? 'failed' : 'done', error: bad ? String((r && (r.error || r.code)) || 'no answer').slice(0, 120) : '' };
+        return { id, status: bad ? 'failed' : 'done', error: bad ? String((r && (r.error || r.code || r.output)) || 'no answer').slice(0, 120) : '' };
       });
       const count = (s) => results.filter((x) => x.status === s).length;
       audit(i._user, '', 'bulk_backstage', op + ': ' + count('done') + ' done, ' + count('failed') + ' failed, ' + count('offline') + ' offline of ' + l.ids.length, count('failed') ? 'partial' : 'ok');

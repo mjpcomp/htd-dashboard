@@ -75,7 +75,7 @@ module.exports = function install({ db, adminActions, now }) {
     if (i.args && typeof i.args === 'object') Object.assign(args, i.args, { operation: op });
     let out = unwrap(await callTool(i, 'exec_operation', args));
     let via = '';
-    if (op === 'update_client' && !out.success && NEEDS_BUILD.test(String(out.error || ''))) {
+    if (op === 'update_client' && NEEDS_BUILD.test(JSON.stringify(out))) {
       const script = readUpdateScript();
       if (!script) {
         out = { success: false, error: 'The Windows update script is missing on the dashboard server (tools/update-client-remote.ps1).' };
@@ -87,7 +87,7 @@ module.exports = function install({ db, adminActions, now }) {
         }));
       }
     }
-    audit(i._user, i.device_id, 'backstage', op + via + (i.args ? ' ' + JSON.stringify(i.args) : ''), out.success ? 'ok' : (out.code || out.error || 'error'));
+    audit(i._user, i.device_id, 'backstage', op + via + (i.args ? ' ' + JSON.stringify(i.args) : ''), out.success && !Number(out.exit_code) ? 'ok' : (out.code || out.error || String(out.output || '').slice(0, 120) || 'error'));
     return out;
   };
 
