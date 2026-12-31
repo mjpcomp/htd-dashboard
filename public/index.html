@@ -391,6 +391,20 @@ function syncSelection() {
   const ba = $('#bulkact');
   if (ba) ba.disabled = selected.size === 0;
   for (const g of document.querySelectorAll('.grpsel')) g.disabled = selected.size === 0;
+  for (const p of document.querySelectorAll('.selcount')) paintSelPill(p);
+}
+
+function paintSelPill(p) {
+  let n = 0;
+  for (const id of p._ids) if (selected.has(id)) n++;
+  p.textContent = n ? n + ' selected' : '';
+}
+
+function selPill(items) {
+  const p = el('span', { className: 'selcount' });
+  p._ids = items.map((d) => d.device_id);
+  paintSelPill(p);
+  return p;
 }
 
 function selectCell(dev) {
@@ -1118,7 +1132,6 @@ function deviceRow(dev, body, shown) {
 
 function sectionHead(s, isOpen) {
   const online = s.items.filter((d) => d.online).length;
-  const here = s.items.filter((d) => selected.has(d.device_id)).length;
   const toggleSection = () => {
     if (collapsed.has(s.key)) collapsed.delete(s.key); else collapsed.add(s.key);
     try { localStorage.setItem('dev_collapsed', JSON.stringify([...collapsed])); } catch (e) { /* storage full */ }
@@ -1127,7 +1140,7 @@ function sectionHead(s, isOpen) {
   const row = el('div', { className: 'gh' },
     el('span', { className: 'link', title: isOpen ? 'Collapse this group' : 'Expand this group', onclick: toggleSection }, el('span', { className: 'chev' + (isOpen ? ' open' : ''), textContent: '▸' }), el('span', { textContent: s.title })),
     el('span', { className: 'note', textContent: s.items.length + ' device' + (s.items.length === 1 ? '' : 's') + ', ' + online + ' online' }),
-    el('span', { className: 'selcount', textContent: here ? here + ' selected' : '' }),
+    selPill(s.items),
     el('span', { className: 'grow' }));
   if (s.group && UI.allowed('policy.assign')) {
     const act = async (action, verb) => {
