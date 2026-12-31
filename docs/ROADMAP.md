@@ -39,7 +39,7 @@ Planned work, written down so nothing is lost between sessions. Tick a box when 
 
 ## 5. Easy Access, in-app Devices tab and web connect
 
-The client source was reviewed read-only (GitLab `hoptodesk/hoptodesk`, AGPL). Files read: `src/rendezvous_ws.rs`, `src/rendezvous_messages.rs`, `libs/hbb_common/src/api.rs`, `src/dashboard.rs`, `src/dashboard_devices.rs`, `src/client.rs`, `src/core_main.rs`, `src/desk.rs`, `src/server/session_rights.rs`, and the Easy Access parts of `src/server/connection.rs` (read from search fragments, not the whole file).
+The client source was reviewed read-only (GitLab `hoptodesk/hoptodesk`, AGPL). Files read: `src/rendezvous_ws.rs`, `src/rendezvous_messages.rs`, `libs/hbb_common/src/api.rs`, `src/dashboard.rs`, `src/dashboard_devices.rs`, `src/client.rs`, `src/core_main.rs`, `src/desk.rs`, `src/server/session_rights.rs`, and the Easy Access functions of `src/server/connection.rs` (`easy_access_token_ok`, `easy_access_revoked`, `recheck_stored_rights`, read in full from the repository; the rest of that 12,000-line file was not read).
 
 Decisions:
 
@@ -54,7 +54,11 @@ Decisions:
 - It posts `{token, device_id}` as JSON to `<dashboard api>?action=verifyEasyAccess` (no login, no device key; `build_id` is added on custom builds). It accepts only if the reply has `ok: true` and a `dashboard_user_id` equal to the device's own account id.
 - The reply also carries `authorized_by` (an object with `name` and `email`), `purpose` (a string; if the key is missing the device treats the connection as coming from a link), and `session_rights`.
 - A verified token replaces the password. The device can also skip the approval prompt for file transfer and terminal, if that device policy is on.
-- While a session runs, the device calls `<dashboard api>?action=checkEasyAccess` (same body) on an interval. It expects `ok` (true or false) and `session_rights`. After two refusals the session is ended. Rights from a re-check can only narrow the current rights, never widen them.
+- Verification happens once per connection: the device remembers the token for that connection. A reconnect verifies again, so a token must stay usable for the whole session, including reconnects.
+- While a session runs, the device calls `<dashboard api>?action=checkEasyAccess` (same body): first 120 seconds after the connection starts, then every 120 seconds. It expects HTTP success and a boolean `ok`, plus `session_rights`.
+- `ok: false` counts as a refusal. After a refusal the device asks again 15 seconds later, and after two refusals in a row it ends the session with "Connection not allowed". A revoke therefore takes effect about 15 seconds to 2 minutes 15 seconds after the admin clicks it.
+- An unreachable dashboard, a non-success HTTP status (for example 403, 404 or 500) or a reply without a boolean `ok` counts as "no answer": the session stays up and the refusal count does not change. So a revoke must be answered with HTTP 200 and `{"ok": false}`. An `ok: true` answer resets the refusal count to zero.
+- Rights from a re-check can only narrow the current rights, never widen them.
 - With the "account access only" lock on (`account-access-only` = `Y`), password logins are refused and only a valid token gets in. Keep the lock off at first so a dashboard outage cannot lock technicians out.
 - Failed attempts count towards the device's lockout (6 in a minute, 30 in total).
 
@@ -81,14 +85,14 @@ The desktop client parses links of the form `hoptodesk://connect/ID/PASSWORD/TOK
 
 ### 5A. Build checklist
 
-- [ ] Token table: 32-character random token (no guessable parts), bound to device id, admin, purpose and rights, with a short use-by time for the first use and a state that stays valid for the length of the session until it is revoked or ended.
+- [ ] Token table: 32-character random token (no guessable parts), bound to device id, admin, purpose and rights, with a short use-by time for the first use and a state that stays valid for the length of the session (including reconnects) until it is revoked or ended.
 - [ ] Mint a token when an admin clicks Connect, and put it in the `TOKEN_EX` slot of the link.
 - [ ] Device endpoint `verifyEasyAccess`: unauthenticated, rate limited, constant-time token compare, replies in the shape above with the device's `dashboard_user_id`.
-- [ ] Device endpoint `checkEasyAccess`: `ok: true` while the session stands; `ok: false` after revoke, with an admin Revoke button.
+- [ ] Device endpoint `checkEasyAccess`: always HTTP 200 with a boolean `ok`. `ok: true` while the session stands; `ok: false` after revoke (never a 4xx for a revoked token), with an admin Revoke button. Expect a re-check about every 2 minutes per live session.
 - [ ] Rights templates (per device or per group) that produce the `session_rights` object. Default unattended = `ask_first: false`; default attended = `ask_first: true`.
 - [ ] Push the `enable-easy-access` setting to devices (the device also takes it from the deployment settings at enrollment).
 - [ ] Audit log entry for each mint, verify, refuse and revoke, with the admin's name.
-- [ ] Test on one PC: Connect with no stored password, then revoke during the session and confirm it ends.
+- [ ] Test on one PC: Connect with no stored password, then revoke during the session and confirm it ends within about 2 minutes 15 seconds.
 - [ ] Decide later whether to turn on the account-access-only lock.
 
 ### 5B. Network settings and signal token
