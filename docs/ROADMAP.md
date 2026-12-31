@@ -16,6 +16,7 @@ Planned work, written down so nothing is lost between sessions. Tick a box when 
 ## 2. Devices page: health display
 
 - [x] Replace the CPU / Mem / Disk text with three small vertical bars labeled C, M and D. Each fills to its percentage and changes colour at the thresholds. Hover shows the exact value.
+- [x] Sorting by the Health header uses the highest of CPU, memory and disk for each device, so a device near any limit rises to the top. Devices with no reading sort last, and offline devices use their last reported values. A hover note on the header says so.
 - [ ] Default thresholds: amber from 75%, red from 90%, the same as the gauges in the expanded view. Disk may get its own thresholds later.
 - [ ] Shade a thin stripe on the row's left edge, or the Health cell, by threshold. Do not tint the whole row, so it does not clash with the Online pill and the selected-row highlight.
 - [ ] Later: per-group threshold overrides. A device in several groups uses the strictest group's thresholds.
