@@ -16,6 +16,7 @@
 <select id='gfilter'><option value=''>All groups</option><option value='none'>No group</option></select>
 <select id='view' title='How to list devices'><option value='list'>One list</option><option value='groups'>By group</option></select>
 <button id='refresh' class='alt'>Refresh</button>
+<span id='colpick'></span>
 <span class='grow'></span>
 <span id='count' class='note'></span>
 <button id='bulkpw' class='alt' disabled>Set password for selected</button>
@@ -23,7 +24,7 @@
 <button id='invite'>New invite code</button>
 </div>
 <table>
-<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th class='sortable' data-sort='health' title='Sorts by the highest of CPU, memory and disk for each device. Devices with no reading come last; offline devices use their last reported values.'>Health</th><th class='sortable' data-sort='group'>Group</th><th>Password</th><th>Actions</th></tr></thead>
+<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th>OS</th><th>Local IP</th><th>Model</th><th>Serial</th><th class='sortable' data-sort='health' title='Sorts by the highest of CPU, memory and disk for each device. Devices with no reading come last; offline devices use their last reported values.'>Health</th><th>Uptime</th><th>Client</th><th>Wake-on-LAN</th><th class='sortable' data-sort='group'>Group</th><th>Password</th><th>Actions</th></tr></thead>
 <tbody id='rows'></tbody>
 </table>
 </div>
@@ -225,6 +226,61 @@ function passwordCell(dev) {
   const buttons = [...parts.querySelectorAll('button')];
   if (buttons.length) td.append(' ', menuOf(buttons));
   return td;
+}
+
+const COLS = [
+  ['status', 'Status'], ['device', 'Device'], ['user', 'User'], ['os', 'OS'], ['ip', 'Local IP'], ['model', 'Model'], ['serial', 'Serial number'],
+  ['health', 'Health'], ['uptime', 'Uptime'], ['version', 'Client version'], ['wol', 'Wake-on-LAN'], ['group', 'Group'], ['password', 'Password'], ['actions', 'Actions']
+];
+const COL_KEYS = ['sel'].concat(COLS.map((c) => c[0]));
+const COL_DEFAULT_HIDDEN = ['os', 'ip', 'model', 'serial', 'uptime', 'version', 'wol'];
+const COL_LOCKED = new Set(['sel', 'device', 'actions']);
+let hiddenCols = new Set(COL_DEFAULT_HIDDEN);
+try { const saved = localStorage.getItem('dev_cols_hidden'); if (saved) hiddenCols = new Set(JSON.parse(saved)); } catch (e) { hiddenCols = new Set(COL_DEFAULT_HIDDEN); }
+const colCount = () => 1 + COLS.filter((c) => !hiddenCols.has(c[0]) || COL_LOCKED.has(c[0])).length;
+
+function applyCols() {
+  let st = document.getElementById('colstyle');
+  if (!st) { st = document.createElement('style'); st.id = 'colstyle'; document.head.append(st); }
+  st.textContent = [...hiddenCols].filter((k) => COL_KEYS.includes(k) && !COL_LOCKED.has(k)).map((k) => '.c-' + k + '{display:none}').join('\n');
+}
+
+function extraCells(dev) {
+  const sys = dev.system || {};
+  const hw = sys.hardware || {};
+  const hb = dev.heartbeat || {};
+  const t = (v) => el('td', { textContent: v == null ? '' : String(v) });
+  return {
+    os: t(sys.os_version || dev.os),
+    ip: t(dev.local_ip),
+    model: t([hw.maker, hw.model].filter(Boolean).join(' ')),
+    serial: t(hw.serial),
+    uptime: t(hb.uptime_secs != null ? fmtDur(hb.uptime_secs) : ''),
+    version: t(hb.version),
+    wol: t(hb.wol_enabled == null ? '' : (hb.wol_enabled ? 'On' : 'Off'))
+  };
+}
+
+function columnPicker() {
+  const box = el('div', { className: 'menubox colbox' });
+  const boxes = [];
+  const save = () => {
+    try { localStorage.setItem('dev_cols_hidden', JSON.stringify([...hiddenCols])); } catch (e) { /* no storage */ }
+    applyCols();
+    render();
+  };
+  for (const [key, label] of COLS) {
+    const cb = el('input', { type: 'checkbox', checked: !hiddenCols.has(key) || COL_LOCKED.has(key), disabled: COL_LOCKED.has(key) });
+    cb.onchange = () => { if (cb.checked) hiddenCols.delete(key); else hiddenCols.add(key); save(); };
+    boxes.push([key, cb]);
+    box.append(el('label', { className: 'perm' }, cb, el('span', { textContent: ' ' + label })));
+  }
+  box.append(el('button', { className: 'small alt', textContent: 'Reset to default', onclick: () => {
+    hiddenCols = new Set(COL_DEFAULT_HIDDEN);
+    for (const [key, cb] of boxes) cb.checked = !hiddenCols.has(key) || COL_LOCKED.has(key);
+    save();
+  } }));
+  return el('details', { className: 'menu' }, el('summary', { textContent: 'Columns' }), box);
 }
 
 const viewMode = () => ($('#view') ? $('#view').value : 'list');
@@ -1015,12 +1071,15 @@ function deviceRow(dev, body, shown) {
       act.append(menuOf(more.tagName === 'BUTTON' ? [more] : [...more.querySelectorAll('button')]));
     }
   }
-  body.append(el('tr', {}, selectCell(dev), st, name, userCell(dev), healthCell(dev), groupCell(dev), passwordCell(dev), act));
+  const x = extraCells(dev);
+  const cells = [selectCell(dev), st, name, userCell(dev), x.os, x.ip, x.model, x.serial, healthCell(dev), x.uptime, x.version, x.wol, groupCell(dev), passwordCell(dev), act];
+  cells.forEach((c, i) => c.classList.add('c-' + COL_KEYS[i]));
+  body.append(el('tr', {}, ...cells));
   if (open && details.has(id) && !shown.has(id)) {
     shown.add(id);
     const e = details.get(id);
     e.update(dev);
-    body.append(el('tr', { className: 'detail' }, el('td', { colSpan: 8 }, e.root)));
+    body.append(el('tr', { className: 'detail' }, el('td', { colSpan: colCount() }, e.root)));
   }
 }
 
@@ -1045,7 +1104,7 @@ function sectionHead(s, isOpen) {
       el('button', { className: 'small alt grpsel', textContent: 'Add selected here', disabled: selected.size === 0, onclick: () => act('addDevicesToGroup', 'Added') }),
       el('button', { className: 'small alt grpsel', textContent: 'Remove selected', disabled: selected.size === 0, onclick: () => act('removeDevicesFromGroup', 'Removed') }));
   }
-  return el('tr', { className: 'grouphead' }, el('td', { colSpan: 8 }, row));
+  return el('tr', { className: 'grouphead' }, el('td', { colSpan: colCount() }, row));
 }
 
 function render() {
@@ -1067,10 +1126,10 @@ function render() {
       body.append(sectionHead(s, isOpen));
       if (isOpen) for (const dev of s.items) deviceRow(dev, body, shown);
     }
-    if (!body.children.length) body.append(el('tr', {}, el('td', { colSpan: 8, className: 'note', textContent: 'No devices' })));
+    if (!body.children.length) body.append(el('tr', {}, el('td', { colSpan: colCount(), className: 'note', textContent: 'No devices' })));
   } else {
     for (const dev of list) deviceRow(dev, body, shown);
-    if (!list.length) body.append(el('tr', {}, el('td', { colSpan: 8, className: 'note', textContent: 'No devices' })));
+    if (!list.length) body.append(el('tr', {}, el('td', { colSpan: colCount(), className: 'note', textContent: 'No devices' })));
   }
   $('#count').textContent = list.length + ' of ' + devices.length + ' devices' + (total > devices.length ? ' (first ' + devices.length + ' of ' + total + ' loaded)' : '');
   syncSelection();
@@ -1126,6 +1185,9 @@ async function bulkPassword() {
   await UI.boot('devices', 'Devices');
   if (!UI.allowed('devices.invite')) $('#invite').hidden = true;
   if (!UI.allowed('passwords.manage')) { $('#bulkpw').hidden = true; $('#selall').hidden = true; }
+  [...document.querySelectorAll('thead th')].forEach((th, i) => th.classList.add('c-' + COL_KEYS[i]));
+  $('#colpick').append(columnPicker());
+  applyCols();
   for (const th of document.querySelectorAll('th.sortable')) {
     th.dataset.label = th.textContent;
     th.onclick = () => {

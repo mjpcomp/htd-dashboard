@@ -126,3 +126,6 @@ th.bssort:hover{color:var(--ink)}
 .menubox button:last-child{margin-bottom:0}
 .tools #q{flex:1 1 280px;min-width:240px;max-width:420px}
 .menu.up .menubox{top:auto;bottom:calc(100% + 4px)}
+.colbox{left:0;right:auto}
+.colbox label{display:block;margin:3px 0;white-space:nowrap;cursor:pointer}
+.colbox button{margin-top:6px}
