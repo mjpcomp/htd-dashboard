@@ -110,3 +110,10 @@ details summary{cursor:pointer;color:var(--muted);margin:4px 0}
 .bsscroll{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:8px 0}
 th.bssort{cursor:pointer;user-select:none;white-space:nowrap}
 th.bssort:hover{color:var(--ink)}
+.hbs{display:inline-flex;gap:7px;align-items:flex-end}
+.hbs.stale{opacity:.45}
+.hb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;line-height:1;color:var(--muted)}
+.hb .hbar{display:flex;align-items:flex-end;width:9px;height:26px;border-radius:99px;background:var(--soft);overflow:hidden}
+.hb .hbar>i{display:block;width:100%;border-radius:99px;background:var(--ok)}
+.hb .hbar>i.warm{background:var(--warn)}
+.hb .hbar>i.hot{background:var(--bad)}

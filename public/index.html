@@ -11,7 +11,7 @@
 <div id='note' class='note'></div>
 <div class='card'>
 <div class='tools'>
-<input id='q' placeholder='Search name, ID, OS, IP, group, tags, notes'>
+<input id='q' placeholder='Search name, user, ID, OS, IP, group, tags, notes'>
 <select id='status'><option value=''>All</option><option value='online'>Online</option><option value='offline'>Offline</option></select>
 <select id='gfilter'><option value=''>All groups</option><option value='none'>No group</option></select>
 <select id='view' title='How to list devices'><option value='list'>One list</option><option value='groups'>By group</option></select>
@@ -23,7 +23,7 @@
 <button id='invite'>New invite code</button>
 </div>
 <table>
-<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='health'>Health</th><th class='sortable' data-sort='group'>Group</th><th class='sortable' data-sort='password'>Password</th><th>Actions</th></tr></thead>
+<thead><tr><th><input type='checkbox' id='selall' title='Select all shown'></th><th class='sortable' data-sort='status'>Status</th><th class='sortable' data-sort='name'>Device</th><th class='sortable' data-sort='user'>User</th><th class='sortable' data-sort='health'>Health</th><th class='sortable' data-sort='group'>Group</th><th class='sortable' data-sort='password'>Password</th><th>Actions</th></tr></thead>
 <tbody id='rows'></tbody>
 </table>
 </div>
@@ -33,10 +33,12 @@
 const { $, el, api, msg } = UI;
 const SAFE_ID = /^[0-9A-Za-z_.@-]{1,40}$/;
 const SORT_KEY = 'dev_sort';
+const userOf = (d) => String((d.system && d.system.user) || '');
 const SORTS = {
   status: (d) => (d.in_session ? 3 : (d.online ? 2 : 1)) * 1e14 + Number(d.last_seen || 0),
   name: (d) => String(d.name || d.computer_name || d.device_id).toLowerCase(),
-  health: (d) => (d.heartbeat && d.heartbeat.cpu_pct != null ? Number(d.heartbeat.cpu_pct) : -1),
+  health: (d) => { const h = d.heartbeat; return h && h.cpu_pct != null ? Math.max(Number(h.cpu_pct) || 0, Number(h.mem_pct) || 0, Number(h.disk_pct) || 0) : -1; },
+  user: (d) => userOf(d).toLowerCase(),
   group: (d) => String(d.group_name || '').toLowerCase(),
   password: (d) => (d.password_status === 'ok' ? 2 : (d.password_status ? 1 : 0))
 };
@@ -51,6 +53,32 @@ const expanded = new Set();
 const details = new Map();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NL = String.fromCharCode(10);
+
+function userCell(dev) {
+  const u = userOf(dev);
+  const td = el('td', { className: dev.online ? '' : 'note' });
+  td.append(u ? el('span', { textContent: u, title: dev.online ? 'Logged-in user' : 'Last known user (this device is offline)' }) : el('span', { className: 'note', textContent: '-' }));
+  return td;
+}
+
+function healthBar(letter, name, v) {
+  if (v == null) return el('div', { className: 'hb', title: name + ' not reported' }, el('div', { className: 'hbar' }), el('span', { textContent: letter }));
+  const pct = Math.max(0, Math.min(100, Math.round(Number(v))));
+  const fill = el('i');
+  fill.style.height = pct + '%';
+  if (pct >= 90) fill.className = 'hot'; else if (pct >= 75) fill.className = 'warm';
+  return el('div', { className: 'hb', title: name + ' ' + pct + '%' }, el('div', { className: 'hbar' }, fill), el('span', { textContent: letter }));
+}
+
+function healthCell(dev) {
+  const hb = dev.heartbeat;
+  const td = el('td');
+  if (!hb || hb.cpu_pct == null) return td;
+  const box = el('div', { className: 'hbs' + (dev.online ? '' : ' stale'), title: dev.online ? '' : 'Last reported values (this device is offline)' });
+  box.append(healthBar('C', 'CPU', hb.cpu_pct), healthBar('M', 'Memory', hb.mem_pct), healthBar('D', 'Disk', hb.disk_pct));
+  td.append(box);
+  return td;
+}
 
 function health(hb) {
   if (!hb || hb.cpu_pct == null) return '';
@@ -232,7 +260,7 @@ function filtered() {
     const gl = d.groups || [];
     if (gf === 'none' ? gl.length > 0 : (gf !== '' && !gl.some((g) => String(g.id) === gf))) return false;
     if (!q) return true;
-    return [d.device_id, d.name, d.computer_name, d.os, d.local_ip, d.group_name, d.note, (d.tags || []).join(' ')].some((v) => String(v || '').toLowerCase().includes(q));
+    return [d.device_id, d.name, d.computer_name, userOf(d), d.os, d.local_ip, d.group_name, d.note, (d.tags || []).join(' ')].some((v) => String(v || '').toLowerCase().includes(q));
   });
 }
 const visible = () => sorted(filtered());
@@ -958,12 +986,12 @@ function deviceRow(dev, body, shown) {
     if (UI.allowed('remote.connect')) act.append(launcher('Connect', 'connect', id, ''));
     if (UI.allowed('remote.files')) act.append(launcher('Files', 'filetransfer', id, 'alt'));
   }
-  body.append(el('tr', {}, selectCell(dev), st, name, el('td', { textContent: health(dev.heartbeat) }), groupCell(dev), passwordCell(dev), act));
+  body.append(el('tr', {}, selectCell(dev), st, name, userCell(dev), healthCell(dev), groupCell(dev), passwordCell(dev), act));
   if (open && details.has(id) && !shown.has(id)) {
     shown.add(id);
     const e = details.get(id);
     e.update(dev);
-    body.append(el('tr', { className: 'detail' }, el('td', { colSpan: 7 }, e.root)));
+    body.append(el('tr', { className: 'detail' }, el('td', { colSpan: 8 }, e.root)));
   }
 }
 
@@ -988,7 +1016,7 @@ function sectionHead(s, isOpen) {
       el('button', { className: 'small alt grpsel', textContent: 'Add selected here', disabled: selected.size === 0, onclick: () => act('addDevicesToGroup', 'Added') }),
       el('button', { className: 'small alt grpsel', textContent: 'Remove selected', disabled: selected.size === 0, onclick: () => act('removeDevicesFromGroup', 'Removed') }));
   }
-  return el('tr', { className: 'grouphead' }, el('td', { colSpan: 7 }, row));
+  return el('tr', { className: 'grouphead' }, el('td', { colSpan: 8 }, row));
 }
 
 function render() {
@@ -1010,10 +1038,10 @@ function render() {
       body.append(sectionHead(s, isOpen));
       if (isOpen) for (const dev of s.items) deviceRow(dev, body, shown);
     }
-    if (!body.children.length) body.append(el('tr', {}, el('td', { colSpan: 7, className: 'note', textContent: 'No devices' })));
+    if (!body.children.length) body.append(el('tr', {}, el('td', { colSpan: 8, className: 'note', textContent: 'No devices' })));
   } else {
     for (const dev of list) deviceRow(dev, body, shown);
-    if (!list.length) body.append(el('tr', {}, el('td', { colSpan: 7, className: 'note', textContent: 'No devices' })));
+    if (!list.length) body.append(el('tr', {}, el('td', { colSpan: 8, className: 'note', textContent: 'No devices' })));
   }
   $('#count').textContent = list.length + ' of ' + devices.length + ' devices' + (total > devices.length ? ' (first ' + devices.length + ' of ' + total + ' loaded)' : '');
   syncSelection();
