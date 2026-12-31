@@ -22,6 +22,8 @@ Planned work, written down so nothing is lost between sessions. Tick a box when 
 
 ## 3. Devices page: groups
 
+Already in the page today (found in `public/index.html`): a "By group" view, a header row per group with device and online counts, collapsible sections remembered in the browser (`dev_collapsed`), and a "No group" section. The items below are what is still missing, so check each against the page before building it.
+
 - [ ] Group sections inside the table: header bar with the group name, device count and online count, collapsible, with collapse all and expand all. Headers stay pinned while scrolling. Collapse state is remembered in the browser.
 - [ ] A "No group" section at the bottom.
 - [ ] A narrow group list on the left (counts and an online dot per group) that collapses away. Replaces the All groups dropdown for jumping between groups.
