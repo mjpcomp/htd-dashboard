@@ -3,7 +3,7 @@
     restart_hoptodesk: { label: 'Restart HopToDesk', perm: 'backstage.write' },
     flush_dns: { label: 'Flush the DNS cache', perm: 'backstage.write' },
     clear_temp_files: { label: 'Clear temporary files', perm: 'backstage.write' },
-    run_update_check: { label: 'Check for updates', perm: 'backstage.write' },
+    run_update_check: { label: 'Check for Windows updates', perm: 'backstage.write' },
     update_client: { label: 'Update HopToDesk', perm: 'backstage.write', strong: true },
     reboot_device: { label: 'Reboot', perm: 'backstage.write', strong: true },
     shutdown_device: { label: 'Shut down', perm: 'backstage.write', strong: true },

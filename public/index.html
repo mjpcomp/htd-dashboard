@@ -564,7 +564,7 @@ const BS_READ = [
 ];
 const BS_WRITE = [
   ['restart_hoptodesk', 'Restart HopToDesk'], ['kill_process', 'End a process'], ['flush_dns', 'Flush the DNS cache'], ['reboot_device', 'Reboot the device'],
-  ['shutdown_device', 'Shut the device down'], ['clear_temp_files', 'Clear temporary files'], ['run_update_check', 'Check for updates'], ['update_client', 'Update HopToDesk'], ['restart_service', 'Restart a service']
+  ['shutdown_device', 'Shut the device down'], ['clear_temp_files', 'Clear temporary files'], ['run_update_check', 'Check for Windows updates'], ['update_client', 'Update HopToDesk'], ['restart_service', 'Restart a service']
 ];
 const BS_FIELDS = {
   list_processes: ['limit', 'sort_by'], get_service_logs: ['lines'], ping_test: ['host'], installed_software: ['limit'], list_services: ['limit'],
@@ -858,7 +858,7 @@ function backstageCard(id, getDev) {
     } });
     sysParts.push(el('h3', { textContent: 'Change' }),
       el('div', { className: 'row2' }, w('restart_hoptodesk', 'Restart HopToDesk'), w('flush_dns', 'Flush the DNS cache'), w('clear_temp_files', 'Clear temporary files'),
-        w('run_update_check', 'Check for updates'), w('update_client', 'Update HopToDesk')),
+        w('run_update_check', 'Check for Windows updates'), w('update_client', 'Update HopToDesk')),
       el('div', { className: 'row2' }, w('reboot_device', 'Reboot the device', 'danger'), w('shutdown_device', 'Shut the device down', 'danger')));
   }
   panes.sys = el('div', {}, ...sysParts, sysOut);

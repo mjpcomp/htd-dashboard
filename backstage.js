@@ -1,5 +1,9 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
 const READ_OPS = new Set([
   'get_system_info', 'disk_usage', 'list_processes', 'network_info', 'get_service_logs', 'ping_test',
   'installed_software', 'get_security_posture', 'list_services', 'get_event_logs', 'get_connection_history'
@@ -11,6 +15,11 @@ const WRITE_OPS = new Set([
 const INT_ARGS = ['limit', 'lines', 'days', 'count', 'pid'];
 const STR_ARGS = ['sort_by', 'host', 'log', 'level', 'process_name'];
 const isTrue = (v) => v === true || v === 'true';
+const NEEDS_BUILD = /url, sha256, app_name and build_id are required/;
+const UPDATE_SCRIPT = path.join(__dirname, 'tools', 'update-client-remote.ps1');
+const readUpdateScript = () => {
+  try { return fs.readFileSync(UPDATE_SCRIPT, 'utf8').replace(/\r\n/g, '\n'); } catch (e) { return null; }
+};
 
 module.exports = function install({ db, adminActions, now }) {
   db.exec(`CREATE TABLE IF NOT EXISTS audit (
@@ -64,8 +73,21 @@ module.exports = function install({ db, adminActions, now }) {
     for (const k of INT_ARGS) if (i[k] !== undefined && Number.isFinite(Number(i[k]))) args[k] = Number(i[k]);
     for (const k of STR_ARGS) if (i[k] !== undefined) args[k] = String(i[k]);
     if (i.args && typeof i.args === 'object') Object.assign(args, i.args, { operation: op });
-    const out = unwrap(await callTool(i, 'exec_operation', args));
-    audit(i._user, i.device_id, 'backstage', op + (i.args ? ' ' + JSON.stringify(i.args) : ''), out.success ? 'ok' : (out.code || out.error || 'error'));
+    let out = unwrap(await callTool(i, 'exec_operation', args));
+    let via = '';
+    if (op === 'update_client' && !out.success && NEEDS_BUILD.test(String(out.error || ''))) {
+      const script = readUpdateScript();
+      if (!script) {
+        out = { success: false, error: 'The Windows update script is missing on the dashboard server (tools/update-client-remote.ps1).' };
+      } else {
+        via = ' (script)';
+        out = unwrap(await callTool(i, 'exec_operation', {
+          operation: 'run_script', shell: 'powershell', script,
+          sha256: crypto.createHash('sha256').update(script, 'utf8').digest('hex'), timeout_seconds: 600
+        }));
+      }
+    }
+    audit(i._user, i.device_id, 'backstage', op + via + (i.args ? ' ' + JSON.stringify(i.args) : ''), out.success ? 'ok' : (out.code || out.error || 'error'));
     return out;
   };
 
