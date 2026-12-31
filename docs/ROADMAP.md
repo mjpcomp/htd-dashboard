@@ -35,20 +35,91 @@ Planned work, written down so nothing is lost between sessions. Tick a box when 
 - [ ] Hide Terminal on mobile: it depends on a link handler installed on technician PCs.
 - [ ] Test whether the HopToDesk phone apps open the Connect link format. Not tested.
 - [ ] Check that Backstage and the other dashboard pages are usable on a phone.
+- [ ] See section 5C: the in-app Devices tab could give phones a device list without any web page.
 
-## 5. Easy Access and web connect (review first, build later)
+## 5. Easy Access, in-app Devices tab and web connect
 
-The README lists Easy Access and SSO for devices as not implemented. Official behaviour: the device must be linked to a dashboard, the dashboard authorizes and logs every connection, and the switch on the device follows the dashboard setting. Official web connect runs in the browser through web.hoptodesk.com. A third-party project reports that the hosted web client has HopToDesk's signal and relay addresses built in and that HopToDesk does not ship a self-hostable web client. Treat that report as a lead, not as fact.
+The client source was reviewed read-only (GitLab `hoptodesk/hoptodesk`, AGPL). Files read: `src/rendezvous_ws.rs`, `src/rendezvous_messages.rs`, `libs/hbb_common/src/api.rs`, `src/dashboard.rs`, `src/dashboard_devices.rs`, `src/client.rs`, `src/core_main.rs`, `src/desk.rs`, `src/server/session_rights.rs`, and the Easy Access parts of `src/server/connection.rs` (read from search fragments, not the whole file).
 
-Our devices use our own signal and relay servers, so the hosted web client probably cannot reach them.
+Decisions:
 
-Read-only review of the public client source (AGPL; the project is `hoptodesk` on GitLab):
+- Easy Access: possible. The device asks the dashboard it is linked to, so no HopToDesk-only key is involved. Build it (5A).
+- In-app Devices tab (OAuth plus API actions): possible and valuable, but large. Build after Easy Access (5C).
+- Desk links and SSO: later, if wanted (5D).
+- Web client: not practical now (5E).
 
-- [ ] Easy Access: what does the device check before it accepts a connection with no password, and who signs it? If it checks a key only HopToDesk holds, we cannot recreate it. If it accepts a token from the dashboard it is linked to, we can.
-- [ ] Which dashboard messages Easy Access needs, compared with what `docs/PROTOCOL.md` already covers.
-- [ ] Web client: is any browser client code in the open-source repo, and which server addresses does it use? Can it point at our own signal and relay servers?
-- [ ] Write the findings into this file, with the decision: build, build later, or not possible.
-- [ ] Only then plan the build. A web client of our own is large (video decoding, input and encryption in the browser) and is only practical if the browser code is in the open source.
+### 5A. Easy Access: what the device does
+
+- The device accepts Easy Access only when the token is exactly 32 characters, the `enable-easy-access` option is `Y`, and the device is linked to a dashboard (or is a team-only build).
+- It posts `{token, device_id}` as JSON to `<dashboard api>?action=verifyEasyAccess` (no login, no device key; `build_id` is added on custom builds). It accepts only if the reply has `ok: true` and a `dashboard_user_id` equal to the device's own account id.
+- The reply also carries `authorized_by` (an object with `name` and `email`), `purpose` (a string; if the key is missing the device treats the connection as coming from a link), and `session_rights`.
+- A verified token replaces the password. The device can also skip the approval prompt for file transfer and terminal, if that device policy is on.
+- While a session runs, the device calls `<dashboard api>?action=checkEasyAccess` (same body) on an interval. It expects `ok` (true or false) and `session_rights`. After two refusals the session is ended. Rights from a re-check can only narrow the current rights, never widen them.
+- With the "account access only" lock on (`account-access-only` = `Y`), password logins are refused and only a valid token gets in. Keep the lock off at first so a dashboard outage cannot lock technicians out.
+- Failed attempts count towards the device's lockout (6 in a minute, 30 in total).
+
+`session_rights` shape (anything missing or not a boolean `true` is OFF, except `privacy_mode`, which stays on unless it is `false`; if the whole object is missing the device applies NO limits, so always send it in full):
+
+```json
+{
+  "rights": { "keyboard": true, "clipboard": true, "file_transfer": true,
+              "terminal": false, "audio": true, "printing": false, "tunnel": false,
+              "camera": false, "restart": false, "block_input": false,
+              "recording": false, "switch_sides": false, "kvm": false,
+              "usb": false, "privacy_mode": true },
+  "ask_first": true,
+  "when_no_user": "refuse"
+}
+```
+
+- `ask_first` defaults to true: the person at the device gets a 60-second approval prompt. Send `false` for unattended access.
+- `when_no_user: "connect"` lets the technician in at the login screen, but only when `ask_first` is true.
+
+### 5A. How a token reaches the device
+
+The desktop client parses links of the form `hoptodesk://connect/ID/PASSWORD/TOKEN/TOKEN_EX/NAME`. The fifth part after `connect` is `NAME` (the alias). `TOKEN_EX` is the Easy Access token: the client saves it for that device ID and uses it within 60 seconds. So the existing Connect button only needs to put a freshly minted 32-character token in the `TOKEN_EX` slot.
+
+### 5A. Build checklist
+
+- [ ] Token table: 32-character random token (no guessable parts), bound to device id, admin, purpose and rights, with a short use-by time for the first use and a state that stays valid for the length of the session until it is revoked or ended.
+- [ ] Mint a token when an admin clicks Connect, and put it in the `TOKEN_EX` slot of the link.
+- [ ] Device endpoint `verifyEasyAccess`: unauthenticated, rate limited, constant-time token compare, replies in the shape above with the device's `dashboard_user_id`.
+- [ ] Device endpoint `checkEasyAccess`: `ok: true` while the session stands; `ok: false` after revoke, with an admin Revoke button.
+- [ ] Rights templates (per device or per group) that produce the `session_rights` object. Default unattended = `ask_first: false`; default attended = `ask_first: true`.
+- [ ] Push the `enable-easy-access` setting to devices (the device also takes it from the deployment settings at enrollment).
+- [ ] Audit log entry for each mint, verify, refuse and revoke, with the admin's name.
+- [ ] Test on one PC: Connect with no stored password, then revoke during the session and confirm it ends.
+- [ ] Decide later whether to turn on the account-access-only lock.
+
+### 5B. Network settings and signal token
+
+- The signal server is reached over a WebSocket: `ws://` or `wss://` host, then `/?user=<device id>&key=<8 hex>`, plus `&token=<signal_token>` when a token exists. The key is the first 4 bytes of SHA-256 of the device's public key; it identifies the device and is not a secret.
+- `signal_token` is a field inside `api.json`, which the device reads from the shared config folder first. The dashboard's `getNetworkSettingsByInvite` answer can supply it. If our signal server ever needs a token, add `signal_token` to the `api.json` we write.
+- When `custom-rendezvous-server` is set, the client accepts invalid TLS certificates for the signal connection. Note this in the setup docs.
+- Signal messages are JSON with protocol `one-to-one`: ConnectRequest, Listening, RelayConnection, RelayReady, CloseSessions.
+
+### 5C. In-app Devices tab (device list inside the HopToDesk app)
+
+When a device is linked, the app can show a Devices tab that signs in against our dashboard. It needs:
+
+- [ ] OAuth 2 with PKCE and dynamic client registration: `/oauth/register`, `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`. The desktop app listens on `http://127.0.0.1:<port>/oauth/callback`; the phone app returns through `hoptodesk://oauth_callback`.
+- [ ] API actions called with the bearer token at `<dashboard>/api?action=...`: `getConnectContext`, `getDevices`, `getDevicePassword`, `mintEasyAccessToken`, `getMySsoCode`, `wakeDevice`, `logActivity`.
+- [ ] The `enable-dashboard-devices` option decides whether the tab shows.
+- [ ] Unlinked devices that a technician types by ID can also get a token (`mintEasyAccessToken` with `by_id`).
+
+This gives desktop and phone technicians a device list, Wake On LAN and Easy Access from inside the app. Test the phone sign-in first, because it decides how much of section 4 is still needed.
+
+### 5D. Desk links and SSO (later)
+
+- Desk links use tokens that start with `desk_` (128 characters at most). The device calls `deskLinkVerify` on the dashboard, and the main PC must be on the same local network, not relayed, with one step between desk positions. Device calls: `deskLinkToken`, `deskLinkVerify`, `deskLinkEnded`.
+- SSO: a 32-character code is checked by running the local service with `--sso-login`. The dashboard side is `getMySsoCode`. Not planned.
+
+### 5E. Web client
+
+- The signal side is easy: the client already speaks WebSocket with a simple query-string login.
+- The connection itself is not: it uses a relay or direct UDP-style link, ML-KEM-768 key exchange and signed peer keys. A browser cannot open those connections, so it would need a bridge service plus a full JavaScript or WebAssembly rewrite of the session layer.
+- The open-source repository has no web client folder. The client links to `<dashboard>/pro/connect?id=<id>` for a web connect page on the dashboard's own address, but nothing sits behind it for us. The hosted web client (reported by a third party, not verified) has HopToDesk's own signal and relay addresses built in, so it should not reach our servers.
+- Decision: not practical now. Revisit only if the phone app test in 5C fails and a browser connection is still wanted.
 
 Still not implemented, from the README: Easy Access and SSO for devices, desk links, session recordings, multi-tenant accounts.
 
@@ -58,3 +129,4 @@ Still not implemented, from the README: Easy Access and SSO for devices, desk li
 - [x] `tools/action1-set-wol.ps1` and `tools/set-wol.ps1` to check, turn on or turn off on installed PCs.
 - [ ] Test the install-time seeding on a fresh PC: after the first start, is the Wake On LAN toggle still on?
 - [ ] Run `tools/set-wol.ps1 -Mode Check` on one PC (the standalone copy has not been run as published).
+- [ ] The device also accepts a `wol_send` event from the dashboard and sends the magic packet from its own LAN. Check whether our server's wake action uses this.
