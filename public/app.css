@@ -129,3 +129,7 @@ th.bssort:hover{color:var(--ink)}
 .colbox{left:0;right:auto}
 .colbox label{display:block;margin:3px 0;white-space:nowrap;cursor:pointer}
 .colbox button{margin-top:6px}
+.seg{display:inline-flex;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;vertical-align:middle}
+.seg button{border:0;border-radius:0;background:#fff;color:#334155;padding:8px 14px;margin:0;cursor:pointer;font-weight:600}
+.seg button+button{border-left:1px solid #cbd5e1}
+.seg button.on{background:#0e8fa8;color:#fff}

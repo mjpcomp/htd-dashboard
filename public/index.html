@@ -14,7 +14,8 @@
 <input id='q' placeholder='Search name, user, ID, OS, IP, group, tags, notes'>
 <select id='status'><option value=''>All</option><option value='online'>Online</option><option value='offline'>Offline</option></select>
 <select id='gfilter'><option value=''>All groups</option><option value='none'>No group</option></select>
-<select id='view' title='How to list devices'><option value='list'>One list</option><option value='groups'>By group</option></select>
+<select id='view' hidden title='How to list devices'><option value='list'>One list</option><option value='groups'>By group</option></select>
+<span class='seg' id='viewbtns'><button type='button' data-v='list' title='One flat list of all devices'>&#9776; List</button><button type='button' data-v='groups' title='Devices under collapsible group headers'>&#9638; Groups</button></span>
 <button id='refresh' class='alt'>Refresh</button>
 <span id='colpick'></span>
 <span class='grow'></span>
@@ -294,7 +295,22 @@ function columnPicker() {
   return el('details', { className: 'menu' }, el('summary', { textContent: 'Columns' }), box);
 }
 
-const viewMode = () => ($('#view') ? $('#view').value : 'list');
+function syncViewBtns(v) {
+  document.querySelectorAll('#viewbtns button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+}
+const viewMode = () => {
+  const v = $('#view') ? $('#view').value : 'list';
+  syncViewBtns(v);
+  return v;
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest ? e.target.closest('#viewbtns button') : null;
+  if (!b) return;
+  const s = $('#view');
+  s.value = b.dataset.v;
+  s.dispatchEvent(new Event('input', { bubbles: true }));
+  s.dispatchEvent(new Event('change', { bubbles: true }));
+});
 let collapsed = new Set();
 try { collapsed = new Set(JSON.parse(localStorage.getItem('dev_collapsed') || '[]')); } catch (e) { collapsed = new Set(); }
 
