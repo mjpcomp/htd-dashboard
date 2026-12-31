@@ -4,18 +4,18 @@ Planned work, written down so nothing is lost between sessions. Tick a box when 
 
 ## 1. Devices page: columns
 
-- [ ] Add a User column. The value is the device's reported logged-in user (shown today as "Logged-in user" in the expanded view). Check first whether the device list already carries it; if not, add it to the list response on the server.
+- [x] Add a User column. The value is the device's reported logged-in user (shown today as "Logged-in user" in the expanded view). Check first whether the device list already carries it; if not, add it to the list response on the server.
 - [ ] Add the user to the search box. For an offline PC, show the last known user and mark it as last known.
 - [ ] Column picker (a Columns button next to Refresh), remembered per browser like the sort and collapse choices. Extra columns to offer: OS, Local IP, Uptime, Client version, Wake-on-LAN, Model, Serial number.
 - [ ] No Last seen column. The Status pill already says "Online" or "Offline, 11 min ago". Put the exact time in a hover tooltip.
 - [ ] Compact Password column: show only the Stored pill, with View, Change, Save and Clear in a menu. Allow hiding the column.
-- [ ] Actions column: Connect stays visible; Files, Terminal and the rest go in a menu.
+- [x] Actions column: Connect stays visible; Files, Terminal and the rest go in a menu.
 - [ ] Compact row density toggle.
 - [ ] Saved views: a Support view (User, Status, Health bars, Connect) and an Admin view (all columns), switched from one dropdown.
 
 ## 2. Devices page: health display
 
-- [ ] Replace the CPU / Mem / Disk text with three small vertical bars labeled C, M and D. Each fills to its percentage and changes colour at the thresholds. Hover shows the exact value.
+- [x] Replace the CPU / Mem / Disk text with three small vertical bars labeled C, M and D. Each fills to its percentage and changes colour at the thresholds. Hover shows the exact value.
 - [ ] Default thresholds: amber from 75%, red from 90%, the same as the gauges in the expanded view. Disk may get its own thresholds later.
 - [ ] Shade a thin stripe on the row's left edge, or the Health cell, by threshold. Do not tint the whole row, so it does not clash with the Online pill and the selected-row highlight.
 - [ ] Later: per-group threshold overrides. A device in several groups uses the strictest group's thresholds.

@@ -125,3 +125,4 @@ th.bssort:hover{color:var(--ink)}
 .menubox button{display:block;width:100%;margin:0 0 4px;text-align:left}
 .menubox button:last-child{margin-bottom:0}
 .tools #q{flex:1 1 280px;min-width:240px;max-width:420px}
+.menu.up .menubox{top:auto;bottom:calc(100% + 4px)}

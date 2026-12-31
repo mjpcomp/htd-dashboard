@@ -205,6 +205,13 @@ function menuOf(buttons, label) {
   for (const b of buttons) box.append(b);
   const d = el('details', { className: 'menu' }, el('summary', { textContent: label || '⋯', title: 'More' }), box);
   box.onclick = () => { d.open = false; };
+  d.addEventListener('toggle', () => {
+    if (!d.open) return;
+    d.classList.remove('up');
+    const r = d.getBoundingClientRect();
+    const need = box.offsetHeight + 8;
+    if (window.innerHeight - r.bottom < need && r.top > need) d.classList.add('up');
+  });
   return d;
 }
 document.addEventListener('click', (ev) => {
