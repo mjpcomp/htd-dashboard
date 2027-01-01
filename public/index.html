@@ -13,7 +13,7 @@
 <div class='tools'>
 <input id='q' placeholder='Search name, user, ID, OS, IP, group, tags, notes'>
 <select id='status'><option value=''>All</option><option value='online'>Online</option><option value='offline'>Offline</option></select>
-<select id='gfilter'><option value=''>All groups</option><option value='none'>No group</option></select>
+<select id='gfilter' hidden><option value=''>All groups</option><option value='none'>No group</option></select>
 <select id='view' hidden title='How to list devices'><option value='list'>One list</option><option value='groups'>By group</option></select>
 <span class='seg' id='viewbtns'><button type='button' data-v='list' title='One flat list of all devices'>&#9776; List</button><button type='button' data-v='groups' title='Devices under collapsible group headers'>&#9638; Groups</button></span>
 <button id='refresh' class='alt'>Refresh</button>
@@ -329,7 +329,7 @@ function groupCell(dev) {
   const box = el('div', { className: 'tags' });
   if (!mine.length) box.append(el('span', { className: 'note', textContent: 'No group' }));
   for (const g of mine) {
-    const pill = el('span', { className: 'tagpill', textContent: g.name, title: 'Show only this group', onclick: () => { $('#gfilter').value = String(g.id); render(); } });
+    const pill = el('span', { className: 'tagpill', textContent: g.name, title: 'Show only this group', onclick: () => { gsel.clear(); gsel.add(String(g.id)); render(); } });
     if (can && !qg(g.id)) pill.append(el('b', { textContent: 'x', title: 'Remove from ' + g.name, onclick: (ev) => { ev.stopPropagation(); changeGroup('removeDeviceFromGroup', dev, g.id); } }));
     box.append(pill);
   }
@@ -359,15 +359,16 @@ function sorted(list) {
   });
 }
 
+const gsel = new Set();
+
 function filtered() {
   const q = $('#q').value.trim().toLowerCase();
   const st = $('#status').value;
-  const gf = $('#gfilter').value;
   return devices.filter((d) => {
     if (st === 'online' && !d.online) return false;
     if (st === 'offline' && d.online) return false;
     const gl = d.groups || [];
-    if (gf === 'none' ? gl.length > 0 : (gf !== '' && !gl.some((g) => String(g.id) === gf))) return false;
+    if (gsel.size && !(gsel.has('none') && !gl.length) && !gl.some((g) => gsel.has(String(g.id)))) return false;
     if (!q) return true;
     return [d.device_id, d.name, d.computer_name, userOf(d), d.os, d.local_ip, d.group_name, d.note, (d.tags || []).join(' ')].some((v) => String(v || '').toLowerCase().includes(q));
   });
@@ -448,6 +449,7 @@ function fillGroupFilter() {
   for (const g of groups) sel.append(el('option', { value: String(g.id), textContent: g.name }));
   sel.value = cur;
   if (sel.value !== cur) sel.value = '';
+  for (const k of [...gsel]) if (k !== 'none' && !groups.some((g) => String(g.id) === k)) gsel.delete(k);
 }
 
 // ---- Formatting helpers for the expanded device view ----
@@ -1185,13 +1187,11 @@ function render() {
   const list = visible();
   const shown = new Set();
   if (viewMode() === 'groups') {
-    const gf = $('#gfilter').value;
     const filtering = !!($('#q').value.trim() || $('#status').value);
     const sections = groups.map((g) => ({ key: String(g.id), title: g.name, group: g, items: list.filter((d) => (d.groups || []).some((x) => x.id === g.id)) }));
     sections.push({ key: 'none', title: 'No group', group: null, items: list.filter((d) => !(d.groups || []).length) });
     for (const s of sections) {
-      if (gf && gf !== 'none' && s.key !== gf) continue;
-      if (gf === 'none' && s.key !== 'none') continue;
+      if (gsel.size && !gsel.has(s.key)) continue;
       if (!s.items.length && (filtering || !s.group)) continue;
       const isOpen = !collapsed.has(s.key);
       body.append(sectionHead(s, isOpen));
@@ -1216,14 +1216,16 @@ function drawNavGroups() {
   const oldList = box.querySelector('.nglist');
   const keep = oldList ? oldList.scrollTop : 0;
   const open = localStorage.getItem(NAVG_KEY) !== '0';
-  const cur = $('#gfilter').value;
   const head = el('div', { className: 'ngh', title: open ? 'Hide the group list' : 'Show the group list', onclick: () => { localStorage.setItem(NAVG_KEY, open ? '0' : '1'); drawNavGroups(); } },
-    el('span', { textContent: open ? '▾' : '▸' }), el('span', { textContent: 'Groups (' + groups.length + ')' }));
+    el('span', { textContent: open ? '▾' : '▸' }), el('span', { textContent: 'Groups (' + groups.length + ')' }),
+    gsel.size ? el('span', { className: 'ngclr', title: 'Show all devices again', textContent: 'Clear ' + gsel.size, onclick: (e) => { e.stopPropagation(); gsel.clear(); render(); } }) : el('span'));
   if (!open) { box.replaceChildren(head); return; }
   const item = (label, value, items) => {
     const on = items.filter((d) => d.online).length;
-    return el('div', { className: 'ng' + (cur === value ? ' on' : ''), title: label + ': ' + on + ' online, ' + (items.length - on) + ' offline (' + items.length + ' total)', onclick: () => { $('#gfilter').value = value; render(); } },
-      el('i', { style: '--p:' + (() => { if (!on) return 0; if (on === items.length) return 100; return Math.min(92, Math.max(8, Math.round(on * 100 / items.length))); })() + '%' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
+    const active = value === '' ? gsel.size === 0 : gsel.has(value);
+    const cb = value === '' ? el('span', { className: 'ngcb' }) : el('input', { type: 'checkbox', checked: active, title: 'Add or remove this group from the view', onclick: (e) => { e.stopPropagation(); if (gsel.has(value)) gsel.delete(value); else gsel.add(value); render(); } });
+    return el('div', { className: 'ng' + (active ? ' on' : ''), title: label + ': ' + on + ' online, ' + (items.length - on) + ' offline (' + items.length + ' total)', onclick: (e) => { if (value === '') gsel.clear(); else if (e.ctrlKey || e.metaKey || e.shiftKey) { if (gsel.has(value)) gsel.delete(value); else gsel.add(value); } else { gsel.clear(); gsel.add(value); } render(); } },
+      cb, el('i', { style: '--p:' + (() => { if (!on) return 0; if (on === items.length) return 100; return Math.min(92, Math.max(8, Math.round(on * 100 / items.length))); })() + '%' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
   };
   const list = el('div', { className: 'nglist' },
     item('All devices', '', devices),
