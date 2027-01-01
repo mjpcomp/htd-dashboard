@@ -29,8 +29,9 @@ Already in the page today (found in `public/index.html`): a "By group" view, a h
 - [ ] A "No group" section at the bottom.
 - [ ] A narrow group list on the left (counts and an online dot per group) that collapses away. Replaces the All groups dropdown for jumping between groups.
 - [ ] "By group" becomes the default view for a browser that has not chosen one.
-- [ ] List and Groups view buttons next to Refresh switch between the flat list and the grouped view. Built and deployed in `0d50a91`; tick once tested.
-- [ ] Group header polish: a chevron that turns when a group opens, and a "N selected" count on each group header. Built; tick once tested.
+- [x] List and Groups view buttons next to Refresh switch between the flat list and the grouped view.
+- [x] Group header polish: a chevron that turns when a group opens, and a "N selected" count on each group header. The count updates as soon as the selection changes.
+- [x] A checkbox on each group header selects or clears every device shown in that group. It shows a dash when only some are selected.
 - [ ] Optional later: a card grid view, not the default.
 
 ## 4. Mobile view (HopToDesk has Android and iOS apps)
