@@ -27,7 +27,8 @@ Already in the page today (found in `public/index.html`): a "By group" view, a h
 
 - [ ] Group sections inside the table: header bar with the group name, device count and online count, collapsible, with collapse all and expand all. Headers stay pinned while scrolling. Collapse state is remembered in the browser.
 - [ ] A "No group" section at the bottom.
-- [ ] A narrow group list on the left (counts and an online dot per group) that collapses away. Replaces the All groups dropdown for jumping between groups.
+- [x] A narrow group list on the left (counts and an online dot per group) that collapses away. It sits under Devices in the sidebar on the Devices page, and hovering a row shows the online and offline counts.
+- [ ] Decide whether the All groups dropdown can go now that the sidebar list does the same job.
 - [ ] "By group" becomes the default view for a browser that has not chosen one.
 - [x] List and Groups view buttons next to Refresh switch between the flat list and the grouped view.
 - [x] Group header polish: a chevron that turns when a group opens, and a "N selected" count on each group header. The count updates as soon as the selection changes.
