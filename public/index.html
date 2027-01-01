@@ -1223,7 +1223,7 @@ function drawNavGroups() {
   const item = (label, value, items) => {
     const on = items.filter((d) => d.online).length;
     return el('div', { className: 'ng' + (cur === value ? ' on' : ''), title: label + ': ' + on + ' online, ' + (items.length - on) + ' offline (' + items.length + ' total)', onclick: () => { $('#gfilter').value = value; render(); } },
-      el('i', { className: on ? 'up' : '' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
+      el('i', { style: '--p:' + (() => { if (!on) return 0; if (on === items.length) return 100; return Math.min(92, Math.max(8, Math.round(on * 100 / items.length))); })() + '%' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
   };
   const list = el('div', { className: 'nglist' },
     item('All devices', '', devices),

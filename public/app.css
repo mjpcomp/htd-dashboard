@@ -147,7 +147,6 @@ th.bssort:hover{color:var(--ink)}
 .navgroups .ng{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;cursor:pointer;color:inherit}
 .navgroups .ng:hover{background:rgba(255,255,255,.15)}
 .navgroups .ng.on{background:rgba(255,255,255,.28);font-weight:600}
-.navgroups .ng i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);flex:none}
-.navgroups .ng i.up{background:#4ade80}
+.navgroups .ng i{width:12px;height:12px;border-radius:50%;background:conic-gradient(#4ade80 var(--p,0%),rgba(255,255,255,.3) 0);flex:none}
 .navgroups .ng .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .navgroups .ng b{font-size:11px;font-weight:600;opacity:.85}
