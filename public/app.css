@@ -152,4 +152,6 @@ th.bssort:hover{color:var(--ink)}
 .navgroups .ng b{font-size:11px;font-weight:600;opacity:.85}
 .navgroups .ng input{margin:0;width:13px;height:13px;flex:none;cursor:pointer}
 .navgroups .ngcb{width:13px;flex:none}
-.navgroups .ngclr{margin-left:auto;background:rgba(255,255,255,.25);border-radius:999px;padding:0 8px;font-size:11px}
+.navgroups .ngclr{background:rgba(255,255,255,.25);border-radius:999px;padding:0 8px;font-size:11px}
+.navchev{display:inline-block;width:16px;margin-right:4px;opacity:.85;cursor:pointer;user-select:none}
+.navchev:hover{opacity:1}

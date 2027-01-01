@@ -28,12 +28,42 @@ Already in the page today (found in `public/index.html`): a "By group" view, a h
 - [ ] Group sections inside the table: header bar with the group name, device count and online count, collapsible, with collapse all and expand all. Headers stay pinned while scrolling. Collapse state is remembered in the browser.
 - [ ] A "No group" section at the bottom.
 - [x] A narrow group list on the left (counts and an online dot per group) that collapses away. It sits under Devices in the sidebar on the Devices page, and hovering a row shows the online and offline counts.
-- [ ] Decide whether the All groups dropdown can go now that the sidebar list does the same job.
+- [x] The All groups dropdown is hidden. The sidebar list replaces it, and ticking several groups there shows their devices together.
 - [ ] "By group" becomes the default view for a browser that has not chosen one.
 - [x] List and Groups view buttons next to Refresh switch between the flat list and the grouped view.
 - [x] Group header polish: a chevron that turns when a group opens, and a "N selected" count on each group header. The count updates as soon as the selection changes.
 - [x] A checkbox on each group header selects or clears every device shown in that group. It shows a dash when only some are selected.
 - [ ] Optional later: a card grid view, not the default.
+
+## 3A. Locations (multi-site)
+
+Design only. Nothing here is built. Write down the scope rules and the list of places that apply them before any code.
+
+Why: one dealership has its main site, and some admins and managers also have their own devices at home. Today a home device has to sit in an ordinary group, so the people who can see that group see the dealership's groups around it. A separate location keeps it apart, and the people with off-site devices can be scoped to the dealership and to their own location only.
+
+Model:
+
+- [ ] A location is one value on each device, so a device is in exactly one location. Groups stay shared across locations: "Techs - Floor" means the same thing everywhere and one policy covers it. Separate copies of each group per location are not planned. Revisit only if sites need different policies.
+- [ ] A default location for every existing device, so nothing changes until a second location exists.
+- [ ] Create, rename and delete locations. A location that still has devices cannot be deleted.
+- [ ] Invite codes get a destination location next to the destination group. Approving a quarantined device chooses its location.
+- [ ] Move devices between locations, one at a time or in bulk, with an audit entry.
+
+Visibility and scope:
+
+- [ ] Admin scope becomes locations, and optionally groups inside them. Example: a manager is scoped to the dealership (some of its groups) plus their own home location, and sees nothing else.
+- [ ] A private location, such as one person's home devices, is visible only to global admins and the people scoped to it. It does not appear in counts, search, tickets, sessions or the audit log for anyone else, using the same rules as the quarantine group.
+- [ ] Every place that applies group scope today needs the same location check: device list and counts, search, tickets, sessions, audit log, Backstage, bulk actions, policy views and webhooks. List them first. A missed one would leak data between sites.
+- [ ] Tests for a limited admin: they cannot see, count, search, act on or learn the name of a location outside their scope.
+
+Interface:
+
+- [ ] Sidebar: Devices, then locations, then groups. Each location row shows online and total devices and the same pie. Group counts under a location cover only that location.
+- [ ] An admin who can see only one location does not get the location level. The page title shows its name instead.
+- [ ] An optional Location column in the Columns picker.
+- [ ] Group policy applies everywhere. Per-location overrides only if asked for later.
+
+Not planned: separate tenants with their own accounts, data and branding. That is the README's "multi-tenant accounts" item and a much larger build.
 
 ## 4. Mobile view (HopToDesk has Android and iOS apps)
 

@@ -1216,22 +1216,27 @@ function drawNavGroups() {
   const oldList = box.querySelector('.nglist');
   const keep = oldList ? oldList.scrollTop : 0;
   const open = localStorage.getItem(NAVG_KEY) !== '0';
-  const head = el('div', { className: 'ngh', title: open ? 'Hide the group list' : 'Show the group list', onclick: () => { localStorage.setItem(NAVG_KEY, open ? '0' : '1'); drawNavGroups(); } },
-    el('span', { textContent: open ? '▾' : '▸' }), el('span', { textContent: 'Groups (' + groups.length + ')' }),
-    gsel.size ? el('span', { className: 'ngclr', title: 'Show all devices again', textContent: 'Clear ' + gsel.size, onclick: (e) => { e.stopPropagation(); gsel.clear(); render(); } }) : el('span'));
-  if (!open) { box.replaceChildren(head); return; }
+  let chev = link.querySelector('.navchev');
+  if (!chev) {
+    chev = el('span', { className: 'navchev' });
+    chev.onclick = (e) => { e.preventDefault(); e.stopPropagation(); localStorage.setItem(NAVG_KEY, localStorage.getItem(NAVG_KEY) === '0' ? '1' : '0'); drawNavGroups(); };
+    link.prepend(chev);
+  }
+  chev.textContent = open ? '▾' : '▸';
+  chev.title = open ? 'Hide the group list' : 'Show the group list';
+  if (!open) { box.replaceChildren(); return; }
   const item = (label, value, items) => {
     const on = items.filter((d) => d.online).length;
     const active = value === '' ? gsel.size === 0 : gsel.has(value);
     const cb = value === '' ? el('span', { className: 'ngcb' }) : el('input', { type: 'checkbox', checked: active, title: 'Add or remove this group from the view', onclick: (e) => { e.stopPropagation(); if (gsel.has(value)) gsel.delete(value); else gsel.add(value); render(); } });
     return el('div', { className: 'ng' + (active ? ' on' : ''), title: label + ': ' + on + ' online, ' + (items.length - on) + ' offline (' + items.length + ' total)', onclick: (e) => { if (value === '') gsel.clear(); else if (e.ctrlKey || e.metaKey || e.shiftKey) { if (gsel.has(value)) gsel.delete(value); else gsel.add(value); } else { gsel.clear(); gsel.add(value); } render(); } },
-      cb, el('i', { style: '--p:' + (() => { if (!on) return 0; if (on === items.length) return 100; return Math.min(92, Math.max(8, Math.round(on * 100 / items.length))); })() + '%' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
+      cb, el('i', { style: '--p:' + (() => { if (!on) return 0; if (on === items.length) return 100; return Math.min(92, Math.max(8, Math.round(on * 100 / items.length))); })() + '%' }), el('span', { className: 'nm', textContent: label }), ...(value === '' && gsel.size ? [el('span', { className: 'ngclr', title: 'Show all devices again', textContent: 'Clear ' + gsel.size, onclick: (e) => { e.stopPropagation(); gsel.clear(); render(); } })] : []), el('b', { textContent: on + '/' + items.length }));
   };
   const list = el('div', { className: 'nglist' },
     item('All devices', '', devices),
     ...groups.map((g) => item(g.name, String(g.id), devices.filter((d) => (d.groups || []).some((x) => x.id === g.id)))),
     item('No group', 'none', devices.filter((d) => !(d.groups || []).length)));
-  box.replaceChildren(head, list);
+  box.replaceChildren(list);
   list.scrollTop = keep;
 }
 
