@@ -1204,6 +1204,33 @@ function render() {
   }
   $('#count').textContent = list.length + ' of ' + devices.length + ' devices' + (total > devices.length ? ' (first ' + devices.length + ' of ' + total + ' loaded)' : '');
   syncSelection();
+  drawNavGroups();
+}
+
+const NAVG_KEY = 'nav_groups_open';
+function drawNavGroups() {
+  const link = document.querySelector('nav a.on');
+  if (!link) return;
+  let box = document.getElementById('navgroups');
+  if (!box) { box = el('div', { id: 'navgroups', className: 'navgroups' }); link.after(box); }
+  const oldList = box.querySelector('.nglist');
+  const keep = oldList ? oldList.scrollTop : 0;
+  const open = localStorage.getItem(NAVG_KEY) !== '0';
+  const cur = $('#gfilter').value;
+  const head = el('div', { className: 'ngh', title: open ? 'Hide the group list' : 'Show the group list', onclick: () => { localStorage.setItem(NAVG_KEY, open ? '0' : '1'); drawNavGroups(); } },
+    el('span', { textContent: open ? '▾' : '▸' }), el('span', { textContent: 'Groups (' + groups.length + ')' }));
+  if (!open) { box.replaceChildren(head); return; }
+  const item = (label, value, items) => {
+    const on = items.filter((d) => d.online).length;
+    return el('div', { className: 'ng' + (cur === value ? ' on' : ''), title: label + ': ' + on + ' online, ' + (items.length - on) + ' offline (' + items.length + ' total)', onclick: () => { $('#gfilter').value = value; render(); } },
+      el('i', { className: on ? 'up' : '' }), el('span', { className: 'nm', textContent: label }), el('b', { textContent: on + '/' + items.length }));
+  };
+  const list = el('div', { className: 'nglist' },
+    item('All devices', '', devices),
+    ...groups.map((g) => item(g.name, String(g.id), devices.filter((d) => (d.groups || []).some((x) => x.id === g.id)))),
+    item('No group', 'none', devices.filter((d) => !(d.groups || []).length)));
+  box.replaceChildren(head, list);
+  list.scrollTop = keep;
 }
 
 async function load(force) {

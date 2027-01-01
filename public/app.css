@@ -141,3 +141,13 @@ th.bssort:hover{color:var(--ink)}
 .gh .selcount{background:#e0f2fe;color:#0369a1;border-radius:999px;padding:1px 8px;font-size:12px;margin-left:8px}
 .gh .selcount:empty{display:none}
 .gh input.grpcb{margin-right:10px;vertical-align:middle}
+.navgroups{margin:2px 0 8px 14px;border-left:2px solid rgba(255,255,255,.25);padding-left:6px}
+.navgroups .ngh{display:flex;align-items:center;gap:6px;font-size:12px;opacity:.8;cursor:pointer;padding:4px 6px;user-select:none}
+.navgroups .nglist{max-height:55vh;overflow-y:auto}
+.navgroups .ng{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;font-size:13px;cursor:pointer;color:inherit}
+.navgroups .ng:hover{background:rgba(255,255,255,.15)}
+.navgroups .ng.on{background:rgba(255,255,255,.28);font-weight:600}
+.navgroups .ng i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);flex:none}
+.navgroups .ng i.up{background:#4ade80}
+.navgroups .ng .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.navgroups .ng b{font-size:11px;font-weight:600;opacity:.85}
