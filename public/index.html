@@ -392,6 +392,7 @@ function syncSelection() {
   if (ba) ba.disabled = selected.size === 0;
   for (const g of document.querySelectorAll('.grpsel')) g.disabled = selected.size === 0;
   for (const p of document.querySelectorAll('.selcount')) paintSelPill(p);
+  for (const c of document.querySelectorAll('.grpcb')) paintGroupCb(c);
 }
 
 function paintSelPill(p) {
@@ -405,6 +406,27 @@ function selPill(items) {
   p._ids = items.map((d) => d.device_id);
   paintSelPill(p);
   return p;
+}
+
+function paintGroupCb(cb) {
+  let n = 0;
+  for (const id of cb._ids) if (selected.has(id)) n++;
+  cb.checked = n > 0 && n === cb._ids.length;
+  cb.indeterminate = n > 0 && n < cb._ids.length;
+}
+
+function groupCheck(items) {
+  if (!items.length) return el('span');
+  if (!UI.allowed('passwords.manage') && !UI.allowed('policy.assign') && !UI.allowed('devices.delete') && !UI.allowed('backstage.write') && !UI.allowed('devices.wake')) return el('span');
+  const cb = el('input', { type: 'checkbox', className: 'grpcb', title: 'Select or clear every device in this group' });
+  cb._ids = items.map((d) => d.device_id);
+  paintGroupCb(cb);
+  cb.onchange = () => {
+    if (cb.checked) { for (const id of cb._ids) selected.add(id); } else { for (const id of cb._ids) selected.delete(id); }
+    render();
+    syncSelection();
+  };
+  return cb;
 }
 
 function selectCell(dev) {
@@ -1138,6 +1160,7 @@ function sectionHead(s, isOpen) {
     render();
   };
   const row = el('div', { className: 'gh' },
+    groupCheck(s.items),
     el('span', { className: 'link', title: isOpen ? 'Collapse this group' : 'Expand this group', onclick: toggleSection }, el('span', { className: 'chev' + (isOpen ? ' open' : ''), textContent: '▸' }), el('span', { textContent: s.title })),
     el('span', { className: 'note', textContent: s.items.length + ' device' + (s.items.length === 1 ? '' : 's') + ', ' + online + ' online' }),
     selPill(s.items),
